@@ -22,7 +22,7 @@ public class ShareService
     }
 
     // Buy: create trade then create lot
-    public int Buy(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 0)
+    public int Buy(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m)
     {
         var assetId = _repository.GetAssetIdByTicker(ticker) ?? _repository.CreateAsset(ticker, null);
         var tradeId = _repository.CreateTrade(assetId, "BUY", date, quantity, priceAud, brokerageAud);
@@ -31,7 +31,7 @@ public class ShareService
     }
 
     // Sell: create trade, then allocate FIFO from lots. Throws InvalidOperationException on oversell.
-    public int Sell(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 0)
+    public int Sell(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m)
     {
         var assetId = _repository.GetAssetIdByTicker(ticker) ?? throw new InvalidOperationException("Unknown asset");
         var available = _repository.GetAvailableQuantity(assetId);

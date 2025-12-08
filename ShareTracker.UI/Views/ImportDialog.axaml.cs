@@ -44,8 +44,11 @@ public partial class ImportDialog : Window
         var path = res[0];
         this.FindControl<TextBlock>("SelectedPath").Text = path;
 
-        // parse preview using BrokerImporter to get row-level errors
-        var previewRows = BrokerImporter.ParsePreviewFromFile(path);
+        // Try to auto-detect the format based on file name or let user choose
+        IBrokerImporter importer = DetectImporter(path);
+
+        // parse preview using the selected importer to get row-level errors
+        var previewRows = importer.ParsePreviewFromFile(path);
         Rows.Clear();
         int max = 1000;
         foreach (var r in previewRows.Take(max))
@@ -68,6 +71,19 @@ public partial class ImportDialog : Window
         // the styles in XAML trigger on Error being empty/null to display green via DataGrid's row template. Since Avalonia XAML DataTriggers are limited,
         // we'll rely on a converter-less approach: the Error column text is set and the DataGrid will display it. If you want colored rows programmatically,
         // we can wrap each ImportRowViewModel with a property exposing a Background brush and use a CellTemplate for the first column to set row background.
+    }
+
+    private IBrokerImporter DetectImporter(string path)
+    {
+        // Auto-detect based on filename
+        var fileName = System.IO.Path.GetFileName(path).ToLowerInvariant();
+        if (fileName.Contains("simple"))
+        {
+            return new SimpleBrokerImporter();
+        }
+        
+        // Default to Westpac format
+        return new WestpacBrokerImporter();
     }
 
     private static ShareTracker.Logic.ShareService CreateTempService()
