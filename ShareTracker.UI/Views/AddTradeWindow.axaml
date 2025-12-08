@@ -3,51 +3,97 @@
         xmlns:sys="clr-namespace:System;assembly=System.Runtime"
         x:Class="ShareTracker.UI.Views.AddTradeWindow"
         Title="Add Trade"
-        Width="420" Height="360">
-  <Grid Margin="12">
-    <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="90" />
-      <ColumnDefinition Width="*" />
-      <ColumnDefinition Width="Auto" />
-    </Grid.ColumnDefinitions>
-    <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-    </Grid.RowDefinitions>
+        Width="500" Height="420"
+        CanResize="false">
+  <Grid Margin="16" RowDefinitions="*,Auto">
+    <!-- Form fields in styled border -->
+    <Border Grid.Row="0"
+            BorderBrush="{DynamicResource SystemControlForegroundBaseMediumBrush}" 
+            BorderThickness="1" 
+            CornerRadius="4" 
+            Padding="16">
+      <Grid RowDefinitions="Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto" 
+            ColumnDefinitions="140,*">
+        
+        <!-- Header spanning both columns -->
+        <TextBlock Text="Trade Details" 
+                   FontWeight="SemiBold" 
+                   FontSize="14" 
+                   Grid.Row="0" 
+                   Grid.Column="0" 
+                   Grid.ColumnSpan="2"
+                   Margin="0,0,0,8"/>
 
-    <TextBlock Text="Ticker:" VerticalAlignment="Center" Grid.Row="0" Grid.Column="0"/>
-    <ComboBox x:Name="TickerCombo" Grid.Row="0" Grid.Column="1" IsEditable="True" ItemsSource="{Binding KnownTickers}" SelectedItem="{Binding Ticker, Mode=TwoWay}" />
-    <Button Grid.Row="0" Grid.Column="2" Content="Add Ticker" Click="AddTicker_Click" IsEnabled="{Binding CanAddTicker}" Margin="8,0,0,0" />
-    <TextBlock Foreground="Red" Text="{Binding TickerError}" Grid.Row="0" Grid.Column="2" Margin="8,0,0,0" />
+        <!-- Row 2: Ticker -->
+        <TextBlock Text="Ticker:" VerticalAlignment="Center" Grid.Row="2" Grid.Column="0"/>
+        <StackPanel Grid.Row="2" Grid.Column="1">
+          <ComboBox x:Name="TickerCombo" 
+                    IsEditable="True" 
+                    ItemsSource="{Binding KnownTickers}" 
+                    SelectedItem="{Binding Ticker, Mode=TwoWay}" 
+                    HorizontalAlignment="Stretch"/>
+          <TextBlock Foreground="Red" 
+                     Text="{Binding TickerError}" 
+                     Margin="0,4,0,0" 
+                     FontSize="11"
+                     IsVisible="{Binding TickerError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
 
-    <TextBlock Text="Side:" VerticalAlignment="Center" Grid.Row="1" Grid.Column="0"/>
-    <ComboBox Grid.Row="1" Grid.Column="1" SelectedItem="{Binding Side, Mode=TwoWay}">
-      <sys:String>BUY</sys:String>
-      <sys:String>SELL</sys:String>
-    </ComboBox>
+        <!-- Row 4: Side -->
+        <TextBlock Text="Side:" VerticalAlignment="Center" Grid.Row="4" Grid.Column="0"/>
+        <ComboBox Grid.Row="4" Grid.Column="1" 
+                  SelectedItem="{Binding Side, Mode=TwoWay}" 
+                  HorizontalAlignment="Stretch">
+          <sys:String>BUY</sys:String>
+          <sys:String>SELL</sys:String>
+        </ComboBox>
 
-    <TextBlock Text="Date:" VerticalAlignment="Center" Grid.Row="2" Grid.Column="0"/>
-    <DatePicker Grid.Row="2" Grid.Column="1" SelectedDate="{Binding TradeDate, Mode=TwoWay}" />
+        <!-- Row 6: Date -->
+        <TextBlock Text="Date:" VerticalAlignment="Center" Grid.Row="6" Grid.Column="0"/>
+        <DatePicker Grid.Row="6" Grid.Column="1" 
+                    SelectedDate="{Binding TradeDate, Mode=TwoWay}" 
+                    HorizontalAlignment="Stretch"/>
 
-    <TextBlock Text="Quantity:" VerticalAlignment="Center" Grid.Row="3" Grid.Column="0"/>
-    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Quantity, Mode=TwoWay}" />
-    <TextBlock Foreground="Red" Text="{Binding QuantityError}" Grid.Row="3" Grid.Column="2" Margin="8,0,0,0" />
+        <!-- Row 8: Quantity -->
+        <TextBlock Text="Quantity:" VerticalAlignment="Center" Grid.Row="8" Grid.Column="0"/>
+        <StackPanel Grid.Row="8" Grid.Column="1">
+          <TextBox Text="{Binding Quantity, Mode=TwoWay}" 
+                   HorizontalAlignment="Stretch"/>
+          <TextBlock Foreground="Red" 
+                     Text="{Binding QuantityError}" 
+                     Margin="0,4,0,0" 
+                     FontSize="11"
+                     IsVisible="{Binding QuantityError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
 
-    <TextBlock Text="Price (AUD):" VerticalAlignment="Center" Grid.Row="4" Grid.Column="0"/>
-    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Price, Mode=TwoWay}" />
-    <TextBlock Foreground="Red" Text="{Binding PriceError}" Grid.Row="4" Grid.Column="2" Margin="8,0,0,0" />
+        <!-- Row 10: Price -->
+        <TextBlock Text="Price (AUD):" VerticalAlignment="Center" Grid.Row="10" Grid.Column="0"/>
+        <StackPanel Grid.Row="10" Grid.Column="1">
+          <TextBox Text="{Binding Price, Mode=TwoWay}" 
+                   HorizontalAlignment="Stretch"/>
+          <TextBlock Foreground="Red" 
+                     Text="{Binding PriceError}" 
+                     Margin="0,4,0,0" 
+                     FontSize="11"
+                     IsVisible="{Binding PriceError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"/>
+        </StackPanel>
 
-    <TextBlock Text="Brokerage (AUD):" VerticalAlignment="Center" Grid.Row="5" Grid.Column="0"/>
-    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Brokerage, Mode=TwoWay}" />
+        <!-- Row 12: Brokerage -->
+        <TextBlock Text="Brokerage (AUD):" VerticalAlignment="Center" Grid.Row="12" Grid.Column="0"/>
+        <TextBox Grid.Row="12" Grid.Column="1" 
+                 Text="{Binding Brokerage, Mode=TwoWay}" 
+                 HorizontalAlignment="Stretch"/>
+      </Grid>
+    </Border>
 
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0" Grid.Row="6" Grid.Column="1">
-      <Button Content="Cancel" Click="Cancel_Click"/>
-      <Button Content="OK" Click="Ok_Click"/>
+    <!-- Button panel at bottom -->
+    <StackPanel Grid.Row="1" 
+                Orientation="Horizontal" 
+                HorizontalAlignment="Right" 
+                Spacing="8" 
+                Margin="0,16,0,0">
+      <Button Content="Cancel" Click="Cancel_Click" Width="80"/>
+      <Button Content="OK" Click="Ok_Click" Width="80" IsDefault="True"/>
     </StackPanel>
   </Grid>
 </Window>

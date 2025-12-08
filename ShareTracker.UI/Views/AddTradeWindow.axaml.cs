@@ -58,15 +58,4 @@ public partial class AddTradeWindow : Window
 
         Close(res);
     }
-
-    private void AddTicker_Click(object? sender, RoutedEventArgs e)
-    {
-        var vm = DataContext as AddTradeViewModel;
-        var combo = this.FindControl<ComboBox>("TickerCombo");
-        var text = combo?.Text;
-        if (string.IsNullOrWhiteSpace(text) || vm == null) return;
-        // add to viewmodel's known tickers and update selection
-        if (!vm.KnownTickers.Contains(text)) vm.KnownTickers.Add(text);
-        vm.Ticker = text;
-    }
 }
