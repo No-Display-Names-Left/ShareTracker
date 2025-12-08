@@ -1,0 +1,472 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using Microsoft.Data.Sqlite;
+
+namespace ShareTracker.Data;
+public record AssetDto(int Id, string Ticker, string? Name);
+public record TradeDto(int Id, int AssetId, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud, DateTime CreatedAt);
+public record LotDto(int Id, int AssetId, int BuyTxnId, DateTime AcquiredDate, int QtyOpen, int QtyInitial);
+public record AllocationDto(int Id, int SellTxnId, int LotId, int QtyUsed);
+public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice);
+public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare);
+public record AllocationAuditDto(int AllocationId, int SellTxnId, int LotId, int QtyUsed, string Ticker, DateTime BuyDate, DateTime SellDate, decimal BuyPrice, decimal SellPrice, decimal BuyBrokerage, decimal SellBrokerage, decimal CostPerShare, decimal SellBrokerageAllocated, decimal RealizedPnl, int HoldingDays, DateTime CreatedAt);
+
+public class Repository : IDisposable
+{
+    private readonly string _connectionString;
+    private readonly SqliteConnection _conn;
+    private SqliteTransaction? _transaction;
+    private bool _disposed;
+
+    public Repository(string connectionString)
+    {
+        _connectionString = connectionString;
+        _conn = new SqliteConnection(_connectionString);
+        _conn.Open();
+
+        // Ensure foreign key constraints are enforced
+        using (var pragma = _conn.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA foreign_keys = ON;";
+            pragma.ExecuteNonQuery();
+        }
+
+    }
+
+    public List<LotDetailDto> GetLotDetailsByTicker(string ticker)
+    {
+        var list = new List<LotDetailDto>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"SELECT l.id, l.acquireddate, l.qtyopen, l.qtyinitial, bt.priceaud, bt.brokerageaud
+FROM lot l
+JOIN trade bt ON bt.id = l.buytxnid
+JOIN asset a ON a.id = l.assetid
+WHERE a.ticker = $ticker
+ORDER BY l.acquireddate ASC, l.id ASC;";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            var lotId = rdr.GetInt32(0);
+            var acquired = DateTime.Parse(rdr.GetString(1));
+            var qtyopen = rdr.GetInt32(2);
+            var qtyinitial = rdr.GetInt32(3);
+            var buyPrice = rdr.GetDecimal(4);
+            var buyBrokerage = rdr.GetDecimal(5);
+            decimal costPerShare = buyPrice + (qtyinitial > 0 ? buyBrokerage / qtyinitial : 0m);
+            list.Add(new LotDetailDto(lotId, acquired, qtyopen, qtyinitial, buyPrice, buyBrokerage, costPerShare));
+        }
+        return list;
+    }
+
+    public decimal GetRealizedPnlForTicker(string ticker)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"
+SELECT COALESCE(SUM(
+    a.qtyused * (
+        st.priceaud
+        - (bt.priceaud + CASE WHEN l.qtyinitial > 0 THEN bt.brokerageaud * 1.0 / l.qtyinitial ELSE 0 END)
+        - CASE WHEN st.quantity > 0 THEN st.brokerageaud * 1.0 / st.quantity ELSE 0 END
+    )
+),0) FROM allocation a
+JOIN lot l ON l.id = a.lotid
+JOIN trade bt ON bt.id = l.buytxnid
+JOIN trade st ON st.id = a.selltxnid
+JOIN asset ar ON ar.id = l.assetid
+WHERE ar.ticker = $ticker;";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        var res = cmd.ExecuteScalar();
+        return Convert.ToDecimal(res);
+    }
+
+    public List<AllocationAuditDto> GetAllocationsAudit(string? ticker = null, int? sellTxnId = null)
+    {
+        var list = new List<AllocationAuditDto>();
+        using var cmd = _conn.CreateCommand();
+        // Do NOT use write transaction for read queries - read committed data only
+        // cmd.Transaction = _transaction;
+        // Build SQL with optional filters for ticker and/or sell transaction id
+        var sql = @"SELECT a.id, a.selltxnid, a.lotid, a.qtyused, ar.ticker, bt.tradedate as buydate, st.tradedate as selldate, bt.priceaud as buyprice, st.priceaud as sellprice, bt.brokerageaud as buybrokerage, st.brokerageaud as sellbrokerage, l.qtyinitial, a.createdat
+FROM allocation a
+JOIN lot l ON l.id = a.lotid
+JOIN trade bt ON bt.id = l.buytxnid
+JOIN trade st ON st.id = a.selltxnid
+JOIN asset ar ON ar.id = l.assetid
+";
+        var where = new List<string>();
+        if (ticker != null) where.Add("ar.ticker = $ticker");
+        if (sellTxnId != null) where.Add("a.selltxnid = $sellTxnId");
+        if (where.Count > 0) sql += "WHERE " + string.Join(" AND ", where) + "\n";
+        sql += "ORDER BY a.id ASC;";
+        cmd.CommandText = sql;
+        if (ticker != null) cmd.Parameters.AddWithValue("$ticker", ticker);
+        if (sellTxnId != null) cmd.Parameters.AddWithValue("$sellTxnId", sellTxnId.Value);
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            var allocationId = rdr.GetInt32(0);
+            var sellTxnIdFromRow = rdr.GetInt32(1);
+            var lotId = rdr.GetInt32(2);
+            var qtyused = rdr.GetInt32(3);
+            var tk = rdr.GetString(4);
+            var buyDate = DateTime.Parse(rdr.GetString(5));
+            var sellDate = DateTime.Parse(rdr.GetString(6));
+            var buyPrice = rdr.GetDecimal(7);
+            var sellPrice = rdr.GetDecimal(8);
+            var buyBrokerage = rdr.GetDecimal(9);
+            var sellBrokerage = rdr.GetDecimal(10);
+            var qtyinitial = rdr.GetInt32(11);
+            var createdAt = DateTime.Parse(rdr.GetString(12));
+
+            var costPerShare = buyPrice + (qtyinitial > 0 ? buyBrokerage / qtyinitial : 0m);
+            // allocate sell brokerage proportionally by quantity within the sell trade
+            decimal sellBrokerageAllocated = 0m;
+            // Need total sell qty for this sell trade
+            using var cmd2 = _conn.CreateCommand();
+            // cmd2.Transaction = _transaction;  // read committed data only
+            cmd2.CommandText = "SELECT quantity FROM trade WHERE id = $id LIMIT 1;";
+            cmd2.Parameters.AddWithValue("$id", sellTxnIdFromRow);
+            var totalSellQtyObj = cmd2.ExecuteScalar();
+            var totalSellQty = totalSellQtyObj == null ? 0 : Convert.ToInt32(totalSellQtyObj);
+            if (totalSellQty > 0) sellBrokerageAllocated = sellBrokerage * qtyused / totalSellQty;
+
+            var realized = qtyused * (sellPrice - costPerShare) - sellBrokerageAllocated;
+            var holdingDays = (sellDate - buyDate).Days;
+
+            list.Add(new AllocationAuditDto(allocationId, sellTxnIdFromRow, lotId, qtyused, tk, buyDate, sellDate, buyPrice, sellPrice, buyBrokerage, sellBrokerage, costPerShare, sellBrokerageAllocated, realized, holdingDays, createdAt));
+        }
+        return list;
+    }
+
+    public decimal? GetLatestPriceForTicker(string ticker)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"SELECT priceaud FROM trade t JOIN asset a ON a.id = t.assetid WHERE a.ticker = $ticker ORDER BY tradedate DESC, t.id DESC LIMIT 1;";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        var res = cmd.ExecuteScalar();
+        if (res == null) return null;
+        return Convert.ToDecimal(res);
+    }
+
+    public decimal GetUnrealizedPnlForTicker(string ticker)
+    {
+        var latest = GetLatestPriceForTicker(ticker);
+        if (latest == null) return 0m;
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"SELECT COALESCE(SUM(l.qtyopen * ( (bt.priceaud + CASE WHEN l.qtyinitial>0 THEN bt.brokerageaud / l.qtyinitial ELSE 0 END) * -1 )),0)
+FROM lot l
+JOIN trade bt ON bt.id = l.buytxnid
+JOIN asset a ON a.id = l.assetid
+WHERE a.ticker = $ticker;";
+        // The query computes negative cost sum; we'll compute unrealized as latest * qtyopen - cost
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        // Instead compute in C# for clarity
+        var lots = GetLotDetailsByTicker(ticker);
+        decimal unrealized = 0m;
+        foreach (var lot in lots)
+        {
+            unrealized += lot.QtyOpen * (latest.Value - lot.CostPerShare);
+        }
+        return unrealized;
+    }
+
+    public List<PortfolioRow> GetPortfolioSummary()
+    {
+        var list = new List<PortfolioRow>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"
+SELECT a.ticker,
+       COALESCE(SUM(l.qtyopen),0) as total_qty,
+       CASE WHEN SUM(l.qtyopen) > 0 
+            THEN SUM(l.qtyopen * (t.priceaud + CASE WHEN l.qtyinitial > 0 THEN t.brokerageaud * 1.0 / l.qtyinitial ELSE 0 END)) / SUM(l.qtyopen) 
+            ELSE 0 
+       END as avg_price
+FROM lot l
+JOIN trade t ON t.id = l.buytxnid
+JOIN asset a ON a.id = l.assetid
+WHERE l.qtyopen > 0
+GROUP BY a.ticker
+ORDER BY a.ticker;
+";
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            var ticker = rdr.GetString(0);
+            var qty = rdr.IsDBNull(1) ? 0 : rdr.GetInt32(1);
+            var avg = rdr.IsDBNull(2) ? 0m : rdr.GetDecimal(2);
+            list.Add(new PortfolioRow(ticker, qty, avg));
+        }
+        return list;
+    }
+
+    public void Initialize()
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.CommandText = @"
+CREATE TABLE IF NOT EXISTS asset (
+    id INTEGER PRIMARY KEY,
+    ticker TEXT NOT NULL UNIQUE,
+    name TEXT
+);
+
+CREATE TABLE IF NOT EXISTS trade (
+    id INTEGER PRIMARY KEY,
+    assetid INTEGER NOT NULL REFERENCES asset(id),
+    side TEXT NOT NULL CHECK (side IN ('BUY','SELL')),
+    tradedate DATE NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    priceaud NUMERIC NOT NULL CHECK (priceaud > 0),
+    brokerageaud NUMERIC NOT NULL DEFAULT 0 CHECK (brokerageaud >= 0),
+    createdat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS lot (
+    id INTEGER PRIMARY KEY,
+    assetid INTEGER NOT NULL REFERENCES asset(id),
+    buytxnid INTEGER NOT NULL REFERENCES trade(id),
+    acquireddate DATE NOT NULL,
+    qtyopen INTEGER NOT NULL,
+    qtyinitial INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS allocation (
+    id INTEGER PRIMARY KEY,
+    selltxnid INTEGER NOT NULL REFERENCES trade(id),
+    lotid INTEGER NOT NULL REFERENCES lot(id),
+    qtyused INTEGER NOT NULL CHECK (qtyused > 0),
+    createdat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+";
+
+        cmd.Transaction = _transaction;
+        cmd.ExecuteNonQuery();
+    }
+
+    public void BeginTransaction()
+    {
+        if (_transaction != null) throw new InvalidOperationException("Transaction already in progress");
+        _transaction = _conn.BeginTransaction();
+    }
+
+    public void CommitTransaction()
+    {
+        try
+        {
+            _transaction?.Commit();
+            // log commit for diagnostics
+            try { File.AppendAllText("sharetracker_debug.log", DateTime.UtcNow + " COMMIT\n"); } catch { }
+        }
+        finally
+        {
+            _transaction?.Dispose();
+            _transaction = null;
+        }
+    }
+
+    public void RollbackTransaction()
+    {
+        try
+        {
+            _transaction?.Rollback();
+            try { File.AppendAllText("sharetracker_debug.log", DateTime.UtcNow + " ROLLBACK\n"); } catch { }
+        }
+        finally
+        {
+            _transaction?.Dispose();
+            _transaction = null;
+        }
+    }
+
+    public int CreateAsset(string ticker, string? name)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "INSERT INTO asset (ticker, name) VALUES ($ticker, $name); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        cmd.Parameters.AddWithValue("$name", (object?)name ?? DBNull.Value);
+        var id = (long)cmd.ExecuteScalar()!;
+        return (int)id;
+    }
+
+    public int? GetAssetIdByTicker(string ticker)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT id FROM asset WHERE ticker = $ticker LIMIT 1;";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        var res = cmd.ExecuteScalar();
+        if (res == null) return null;
+        return Convert.ToInt32(res);
+    }
+
+    public AssetDto? GetAssetById(int id)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT id, ticker, name FROM asset WHERE id = $id LIMIT 1;";
+        cmd.Parameters.AddWithValue("$id", id);
+        using var rdr = cmd.ExecuteReader();
+        if (!rdr.Read()) return null;
+        var name = rdr.IsDBNull(2) ? null : rdr.GetString(2);
+        return new AssetDto(rdr.GetInt32(0), rdr.GetString(1), name);
+    }
+
+    public int CreateTrade(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud) 
+VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        cmd.Parameters.AddWithValue("$side", side);
+        cmd.Parameters.AddWithValue("$tradedate", tradeDate.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$quantity", quantity);
+        cmd.Parameters.AddWithValue("$priceaud", priceAud);
+        cmd.Parameters.AddWithValue("$brokerageaud", brokerageAud);
+        var id = (long)cmd.ExecuteScalar()!;
+        return (int)id;
+    }
+
+    public int CreateLot(int assetId, int buyTxnId, DateTime acquiredDate, int qtyInitial)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"INSERT INTO lot (assetid, buytxnid, acquireddate, qtyopen, qtyinitial) 
+VALUES ($assetid, $buytxnid, $acquireddate, $qtyopen, $qtyinitial); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        cmd.Parameters.AddWithValue("$buytxnid", buyTxnId);
+        cmd.Parameters.AddWithValue("$acquireddate", acquiredDate.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$qtyopen", qtyInitial);
+        cmd.Parameters.AddWithValue("$qtyinitial", qtyInitial);
+        var id = (long)cmd.ExecuteScalar()!;
+        return (int)id;
+    }
+
+    public List<LotDto> GetOpenLots(int assetId)
+    {
+        var list = new List<LotDto>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        // Order by acquired date (oldest first) to implement FIFO semantics required for ATO reporting.
+        cmd.CommandText = "SELECT id, assetid, buytxnid, acquireddate, qtyopen, qtyinitial FROM lot WHERE assetid = $assetid AND qtyopen > 0 ORDER BY acquireddate ASC, id ASC;";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            list.Add(new LotDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetInt32(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetInt32(5)));
+        }
+        return list;
+    }
+
+    public void UpdateLotQtyOpen(int lotId, int newQtyOpen)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "UPDATE lot SET qtyopen = $qtyopen WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$qtyopen", newQtyOpen);
+        cmd.Parameters.AddWithValue("$id", lotId);
+        cmd.ExecuteNonQuery();
+    }
+
+    public int CreateAllocation(int sellTxnId, int lotId, int qtyUsed)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "INSERT INTO allocation (selltxnid, lotid, qtyused) VALUES ($selltxnid, $lotid, $qtyused);";
+        cmd.Parameters.AddWithValue("$selltxnid", sellTxnId);
+        cmd.Parameters.AddWithValue("$lotid", lotId);
+        cmd.Parameters.AddWithValue("$qtyused", qtyUsed);
+        cmd.ExecuteNonQuery();
+        // fetch last row id via connection function
+        cmd.CommandText = "SELECT last_insert_rowid();";
+        cmd.Parameters.Clear();
+        var id = (long)cmd.ExecuteScalar()!;
+        try { File.AppendAllText("sharetracker_debug.log", DateTime.UtcNow + $" CREATE ALLOC {id} sell={sellTxnId} lot={lotId} qty={qtyUsed}\n"); } catch { }
+        return (int)id;
+    }
+
+    public int GetAvailableQuantity(int assetId)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT COALESCE(SUM(qtyopen),0) FROM lot WHERE assetid = $assetid;";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        var res = cmd.ExecuteScalar();
+        return Convert.ToInt32(res);
+    }
+
+    public List<TradeDto> GetTradesInRange(DateTime from, DateTime to)
+    {
+        var list = new List<TradeDto>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"SELECT id, assetid, side, tradedate, quantity, priceaud, brokerageaud, createdat 
+FROM trade WHERE tradedate >= $from AND tradedate <= $to ORDER BY tradedate ASC;";
+        cmd.Parameters.AddWithValue("$from", from.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$to", to.ToString("yyyy-MM-dd"));
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            var created = rdr.IsDBNull(7) ? DateTime.UtcNow : DateTime.Parse(rdr.GetString(7));
+            list.Add(new TradeDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetString(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetDecimal(5), rdr.GetDecimal(6), created));
+        }
+        return list;
+    }
+
+    public List<(TradeDto trade, string ticker)> GetTradesWithTickerInRange(DateTime from, DateTime to)
+    {
+        var list = new List<(TradeDto, string)>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"SELECT t.id, t.assetid, t.side, t.tradedate, t.quantity, t.priceaud, t.brokerageaud, t.createdat, a.ticker 
+FROM trade t JOIN asset a ON a.id = t.assetid 
+WHERE t.tradedate >= $from AND t.tradedate <= $to ORDER BY t.tradedate ASC;";
+        cmd.Parameters.AddWithValue("$from", from.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$to", to.ToString("yyyy-MM-dd"));
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            var created = rdr.IsDBNull(7) ? DateTime.UtcNow : DateTime.Parse(rdr.GetString(7));
+            var trade = new TradeDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetString(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetDecimal(5), rdr.GetDecimal(6), created);
+            var ticker = rdr.GetString(8);
+            list.Add((trade, ticker));
+        }
+        return list;
+    }
+
+    public List<AllocationDto> GetAllocationsForSellTxn(int sellTxnId)
+    {
+        var list = new List<AllocationDto>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT id, selltxnid, lotid, qtyused FROM allocation WHERE selltxnid = $selltxnid ORDER BY id ASC;";
+        cmd.Parameters.AddWithValue("$selltxnid", sellTxnId);
+        using var rdr = cmd.ExecuteReader();
+        while (rdr.Read())
+        {
+            list.Add(new AllocationDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetInt32(2), rdr.GetInt32(3)));
+        }
+        return list;
+    }
+
+    public void Dispose()
+    {
+        if (_disposed) return;
+        try
+        {
+            _transaction?.Dispose();
+            _conn?.Dispose();
+        }
+        finally
+        {
+            _disposed = true;
+        }
+    }
+}

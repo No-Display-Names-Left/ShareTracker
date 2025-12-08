@@ -1,0 +1,107 @@
+<Window xmlns="https://github.com/avaloniaui"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      x:Class="ShareTracker.UI.Views.AllocationAuditWindow"
+      Title="Allocation Audit" Width="1200" Height="700">
+<Grid Margin="12">
+  <Grid.RowDefinitions>
+    <RowDefinition Height="Auto"/>
+    <RowDefinition Height="*"/>
+    <RowDefinition Height="Auto"/>
+  </Grid.RowDefinitions>
+
+  <!-- Filter Panel -->
+  <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,12">
+    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold">Fiscal Year:</TextBlock>
+    <ComboBox x:Name="FiscalYearCombo" Width="180" SelectionChanged="FiscalYearCombo_SelectionChanged" />
+    <TextBlock x:Name="TotalPnlText" VerticalAlignment="Center" Margin="24,0,0,0" FontWeight="Bold" FontSize="14" />
+  </StackPanel>
+
+  <!-- Tabbed Content -->
+  <TabControl Grid.Row="1" Margin="0,0,0,12">
+      <TabItem Header="Allocation Details">
+        <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Alloc ID" Binding="{Binding AllocationId}" Width="70"/>
+            <DataGridTextColumn Header="Sell Txn" Binding="{Binding SellTxnId}" Width="75"/>
+            <DataGridTextColumn Header="Lot ID" Binding="{Binding LotId}" Width="65"/>
+            <DataGridTemplateColumn Header="Qty" Width="70">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding QtyUsed}" TextAlignment="Right" Margin="0,0,8,0" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="80"/>
+            <DataGridTextColumn Header="Buy Date" Binding="{Binding BuyDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="100"/>
+            <DataGridTextColumn Header="Sell Date" Binding="{Binding SellDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="100"/>
+            <DataGridTemplateColumn Header="Buy Price" Width="95">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding BuyPrice, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Sell Price" Width="95">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding SellPrice, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Cost/Share" Width="95">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding CostPerShare, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Sell Brokerage" Width="110">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding SellBrokerageAllocated, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Realized P&amp;L" Width="110">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding RealizedPnl, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" FontWeight="SemiBold" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTextColumn Header="Hold Days" Binding="{Binding HoldingDays}" Width="85"/>
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+
+      <TabItem Header="Summary by Ticker">
+        <DataGrid x:Name="SummaryGrid" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+          <DataGrid.Columns>
+            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="200" FontWeight="SemiBold" />
+            <DataGridTemplateColumn Header="Gross P&amp;L" Width="250">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Gross, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,12,0" FontSize="14" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+            <DataGridTemplateColumn Header="Post-Discount P&amp;L (CGT 50%)" Width="300">
+              <DataGridTemplateColumn.CellTemplate>
+                <DataTemplate>
+                  <TextBlock Text="{Binding Post, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,12,0" FontSize="14" FontWeight="SemiBold" />
+                </DataTemplate>
+              </DataGridTemplateColumn.CellTemplate>
+            </DataGridTemplateColumn>
+          </DataGrid.Columns>
+        </DataGrid>
+      </TabItem>
+    </TabControl>
+
+    <!-- Button Panel -->
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+      <Button Content="Export Allocations CSV" Click="Export_Click" Padding="12,6"/>
+      <Button Content="Export FY Summary" Click="ExportFiscalPnl_Click" Padding="12,6"/>
+      <Button Content="Close" Click="Close_Click" Padding="12,6"/>
+    </StackPanel>
+  </Grid>
+</Window>

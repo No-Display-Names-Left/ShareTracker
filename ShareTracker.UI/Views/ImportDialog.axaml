@@ -1,0 +1,56 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:ShareTracker.UI.ViewModels"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+        x:Class="ShareTracker.UI.Views.ImportDialog"
+        Title="Import Trades" Width="700" Height="400">
+  <Design.DataContext>
+    <vm:MainWindowViewModel/>
+  </Design.DataContext>
+
+  <DockPanel Margin="8" LastChildFill="True">
+    <!-- Top: selector and label -->
+    <StackPanel DockPanel.Dock="Top" Orientation="Vertical" Spacing="6">
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Select CSV..." Click="SelectCsv_Click"/>
+        <TextBlock Name="SelectedPath" VerticalAlignment="Center" TextWrapping="Wrap" Width="460"/>
+      </StackPanel>
+      <TextBlock Text="Preview (mapped to Trade view):" Margin="0,4,0,0" />
+    </StackPanel>
+
+    <!-- Bottom: actions -->
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
+      <Button Content="Cancel" Click="Cancel_Click"/>
+      <Button Content="OK" Click="Ok_Click"/>
+    </StackPanel>
+
+    <!-- Main: preview grid fills remaining space -->
+    <DataGrid Name="PreviewGrid" AutoGenerateColumns="False" IsReadOnly="False" Margin="0,8,0,8" MinHeight="150"
+              ItemsSource="{Binding Rows}"
+              HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="28" ColumnHeaderHeight="30"
+              BorderThickness="2" BorderBrush="#FFCCCCCC" Background="White" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+      <DataGrid.Styles>
+        <Style Selector="DataGridColumnHeader">
+          <Setter Property="Background" Value="#FFEFEFEF" />
+          <Setter Property="Foreground" Value="#FF222222" />
+          <Setter Property="FontWeight" Value="Bold" />
+        </Style>
+        <Style Selector="DataGridRow">
+          <Setter Property="Background" Value="{Binding RowBackground}" />
+        </Style>
+      </DataGrid.Styles>
+
+      <DataGrid.Columns>
+        <DataGridCheckBoxColumn Header="Include" Binding="{Binding Include}" Width="60" />
+        <DataGridTextColumn Header="Row" Binding="{Binding Row}" Width="60" IsReadOnly="True" />
+        <DataGridTextColumn Header="Date" Binding="{Binding Date, Mode=TwoWay}" Width="120" />
+        <DataGridTextColumn Header="Side" Binding="{Binding Side, Mode=TwoWay}" Width="80" />
+        <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker, Mode=TwoWay}" Width="100" />
+        <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity, Mode=TwoWay}" Width="90" />
+        <DataGridTextColumn Header="Price" Binding="{Binding Price, Mode=TwoWay}" Width="90" />
+        <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="*" IsReadOnly="True" />
+      </DataGrid.Columns>
+      
+    </DataGrid>
+  </DockPanel>
+</Window>
