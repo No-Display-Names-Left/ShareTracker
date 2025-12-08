@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Design Overview - ShareTracker Documentation</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="logo">
+            <h2>ShareTracker</h2>
+            <p class="subtitle">AI-Assisted Development Assessment</p>
+        </div>
+        <ul class="nav-menu">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="requirements.html">Requirements</a></li>
+            <li class="nav-section">Design</li>
+            <li><a href="design-overview.html" class="active">Overview</a></li>
+            <li><a href="design-architecture.html">Architecture</a></li>
+            <li><a href="design-database.html">Database Schema</a></li>
+            <li class="nav-section">Assessment</li>
+            <li><a href="design-assessment.html">Design Review</a></li>
+        </ul>
+    </nav>
+
+    <main class="content">
+        <header class="page-header">
+            <h1>Design Overview</h1>
+            <p class="lead">Architectural patterns and design decisions</p>
+        </header>
+
+        <section>
+            <div class="card">
+                <h2>Architectural Overview</h2>
+                <p>
+                    ShareTracker follows a <strong>layered architecture</strong> with clear separation of concerns across
+                    three main layers: Presentation, Business Logic, and Data Access.
+                </p>
+                
+                <div class="alert alert-info">
+                    <strong>Design Philosophy:</strong> Clean architecture with unidirectional dependencies flowing from
+                    UI ? Logic ? Data ? Database. Each layer is independent and testable.
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Layer Responsibilities</h2>
+                
+                <div class="structure-item">
+                    <strong>Presentation Layer (ShareTracker.UI)</strong>
+                    <p>
+                        Avalonia-based desktop application implementing the MVVM pattern. Contains Views (XAML),
+                        ViewModels, and UI-specific logic. No direct database access.
+                    </p>
+                    <ul>
+                        <li><strong>Technologies:</strong> Avalonia UI, CommunityToolkit.Mvvm</li>
+                        <li><strong>Responsibilities:</strong> User interface, data binding, commands, input validation</li>
+                        <li><strong>Key Components:</strong> MainWindow, MainWindowViewModel, AddTradeViewModel</li>
+                    </ul>
+                </div>
+
+                <div class="structure-item">
+                    <strong>Business Logic Layer (ShareTracker.Logic)</strong>
+                    <p>
+                        Contains all business rules, FIFO allocation logic, P&L calculations, and transaction orchestration.
+                        Pure C# with no UI dependencies.
+                    </p>
+                    <ul>
+                        <li><strong>Technologies:</strong> .NET 8, Microsoft.Extensions.Logging</li>
+                        <li><strong>Responsibilities:</strong> FIFO allocation, validation, P&L calculations, CGT rules</li>
+                        <li><strong>Key Components:</strong> ShareService, BrokerImporter</li>
+                    </ul>
+                </div>
+
+                <div class="structure-item">
+                    <strong>Data Access Layer (ShareTracker.Data)</strong>
+                    <p>
+                        Repository pattern implementation for SQLite database access. Encapsulates all SQL queries
+                        and transaction management.
+                    </p>
+                    <ul>
+                        <li><strong>Technologies:</strong> SQLite, System.Data.SQLite</li>
+                        <li><strong>Responsibilities:</strong> CRUD operations, transactions, query optimization</li>
+                        <li><strong>Key Components:</strong> Repository, DTOs (AssetDto, TradeDto, LotDto, etc.)</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Key Design Patterns</h2>
+                
+                <h3>1. MVVM (Model-View-ViewModel)</h3>
+                <p><span class="badge badge-success">Implemented</span></p>
+                <ul>
+                    <li><strong>View:</strong> XAML files (MainWindow.axaml, AddTradeWindow.axaml)</li>
+                    <li><strong>ViewModel:</strong> Presentation logic with INotifyPropertyChanged (MainWindowViewModel)</li>
+                    <li><strong>Model:</strong> DTOs returned from services (PortfolioRow, TradeDto)</li>
+                    <li><strong>Benefits:</strong> Testable UI logic, clean separation, reusable business logic</li>
+                </ul>
+
+                <h3>2. Repository Pattern</h3>
+                <p><span class="badge badge-success">Implemented</span></p>
+                <ul>
+                    <li>Single <code>Repository</code> class encapsulates all data access</li>
+                    <li>Returns DTOs, not database entities</li>
+                    <li>Manages database connections and transactions</li>
+                    <li><strong>Benefits:</strong> Centralized data access, easy to test, swappable implementation</li>
+                </ul>
+
+                <h3>3. Service Layer Pattern</h3>
+                <p><span class="badge badge-success">Implemented</span></p>
+                <ul>
+                    <li><code>ShareService</code> coordinates business operations</li>
+                    <li>Orchestrates multiple repository calls</li>
+                    <li>Implements FIFO allocation algorithm</li>
+                    <li><strong>Benefits:</strong> Business logic isolation, transaction safety, reusability</li>
+                </ul>
+
+                <h3>4. Dependency Injection</h3>
+                <p><span class="badge badge-warning">Partial</span></p>
+                <ul>
+                    <li>Constructor injection used throughout</li>
+                    <li>Logger injection at all layers</li>
+                    <li><strong>Limitation:</strong> Manual DI, no container used</li>
+                    <li><strong>Opportunity:</strong> Could use Microsoft.Extensions.DependencyInjection</li>
+                </ul>
+
+                <h3>5. Unit of Work Pattern</h3>
+                <p><span class="badge badge-success">Implemented</span></p>
+                <ul>
+                    <li>Transaction management in Repository</li>
+                    <li>BeginTransaction() / CommitTransaction() / RollbackTransaction()</li>
+                    <li>Used for atomic SELL operations</li>
+                    <li><strong>Benefits:</strong> ACID compliance, data consistency</li>
+                </ul>
+
+                <h3>6. Data Transfer Object (DTO)</h3>
+                <p><span class="badge badge-success">Implemented</span></p>
+                <ul>
+                    <li>AssetDto, TradeDto, LotDto, AllocationDto, PortfolioRow</li>
+                    <li>Immutable record types</li>
+                    <li>Clean contracts between layers</li>
+                    <li><strong>Benefits:</strong> No entity coupling, clear data contracts</li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Design Strengths</h2>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Aspect</th>
+                            <th>Implementation</th>
+                            <th>Rating</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Layered Architecture</td>
+                            <td>Clear 3-tier separation with unidirectional dependencies</td>
+                            <td><span class="badge badge-success">Excellent</span></td>
+                        </tr>
+                        <tr>
+                            <td>MVVM Implementation</td>
+                            <td>Proper separation of UI and logic with data binding</td>
+                            <td><span class="badge badge-success">Very Good</span></td>
+                        </tr>
+                        <tr>
+                            <td>Repository Pattern</td>
+                            <td>Clean abstraction, DTOs, transaction management</td>
+                            <td><span class="badge badge-success">Excellent</span></td>
+                        </tr>
+                        <tr>
+                            <td>Logging</td>
+                            <td>Comprehensive Serilog implementation across all layers</td>
+                            <td><span class="badge badge-success">Excellent</span></td>
+                        </tr>
+                        <tr>
+                            <td>Business Logic</td>
+                            <td>FIFO algorithm, P&L calculations properly encapsulated</td>
+                            <td><span class="badge badge-success">Excellent</span></td>
+                        </tr>
+                        <tr>
+                            <td>Transaction Safety</td>
+                            <td>SELL operations wrapped in database transactions</td>
+                            <td><span class="badge badge-success">Very Good</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Design Opportunities</h2>
+                
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Area</th>
+                            <th>Current State</th>
+                            <th>Recommendation</th>
+                            <th>Priority</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Interface Abstractions</td>
+                            <td>Concrete classes used</td>
+                            <td>Extract IRepository and IShareService interfaces</td>
+                            <td><span class="badge badge-warning">High</span></td>
+                        </tr>
+                        <tr>
+                            <td>Async Operations</td>
+                            <td>Synchronous database calls</td>
+                            <td>Implement async/await throughout</td>
+                            <td><span class="badge badge-warning">High</span></td>
+                        </tr>
+                        <tr>
+                            <td>Dependency Injection</td>
+                            <td>Manual DI in App.axaml.cs</td>
+                            <td>Use Microsoft.Extensions.DependencyInjection</td>
+                            <td><span class="badge badge-info">Medium</span></td>
+                        </tr>
+                        <tr>
+                            <td>Validation Framework</td>
+                            <td>Scattered validation logic</td>
+                            <td>Implement FluentValidation</td>
+                            <td><span class="badge badge-info">Medium</span></td>
+                        </tr>
+                        <tr>
+                            <td>Configuration</td>
+                            <td>Hard-coded values</td>
+                            <td>Use IConfiguration with appsettings.json</td>
+                            <td><span class="badge badge-info">Medium</span></td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <p>&copy; 2024 ShareTracker - AI-Assisted Development Assessment Project</p>
+            <p>Built for personal share portfolio tracking and tax reporting</p>
+        </footer>
+    </main>
+</body>
+</html>

@@ -17,8 +17,11 @@ public partial class AddTradeViewModel : ObservableObject
     [ObservableProperty]
     private DateTimeOffset? tradeDate = DateTimeOffset.Now.Date;
 
-    // list of known tickers for ComboBox
+    // list of known tickers for ComboBox (not generated)
     public System.Collections.ObjectModel.ObservableCollection<string> KnownTickers { get; } = new();
+
+    // can add ticker when side is BUY
+    public bool CanAddTicker => string.Equals(Side, "BUY", StringComparison.OrdinalIgnoreCase);
 
     [ObservableProperty]
     private string quantity = "0";
@@ -77,6 +80,12 @@ public partial class AddTradeViewModel : ObservableObject
         // get date component from nullable DateTimeOffset
         var dt = TradeDate.HasValue ? TradeDate.Value.DateTime.Date : DateTime.Today;
         return new AddTradeResult(Ticker.Trim(), Side, dt, q, p, b);
+    }
+
+    partial void OnSideChanged(string value)
+    {
+        // notify computed property changed
+        OnPropertyChanged(nameof(CanAddTicker));
     }
 }
 

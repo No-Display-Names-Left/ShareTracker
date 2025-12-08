@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ShareTracker - Documentation</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="logo">
+            <h2>ShareTracker</h2>
+            <p class="subtitle">AI-Assisted Development Assessment</p>
+        </div>
+        <ul class="nav-menu">
+            <li><a href="index.html" class="active">Home</a></li>
+            <li><a href="requirements.html">Requirements</a></li>
+            <li class="nav-section">Design</li>
+            <li><a href="design-overview.html">Overview</a></li>
+            <li><a href="design-architecture.html">Architecture</a></li>
+            <li><a href="design-database.html">Database Schema</a></li>
+            <li class="nav-section">Assessment</li>
+            <li><a href="design-assessment.html">Design Review</a></li>
+        </ul>
+    </nav>
+
+    <main class="content">
+        <header class="page-header">
+            <h1>ShareTracker Documentation</h1>
+            <p class="lead">A .NET 8 Desktop Application for Portfolio Management</p>
+        </header>
+
+        <section class="intro-section">
+            <div class="card">
+                <h2>Project Overview</h2>
+                <p>
+                    ShareTracker is a desktop application for tracking share trading activities, built with .NET 8 and Avalonia UI.
+                    This application was developed as a practical assessment of modern AI agentic coding tools, particularly 
+                    <strong>GitHub Copilot</strong>.
+                </p>
+                <p>
+                    The project serves dual purposes:
+                </p>
+                <ul>
+                    <li>A functional share portfolio tracker with real-world capabilities</li>
+                    <li>An evaluation of AI-assisted software development, including code generation, refactoring, testing, and architectural decision-making</li>
+                </ul>
+            </div>
+        </section>
+
+        <section class="features-grid">
+            <div class="card">
+                <h3>Portfolio Management</h3>
+                <p>Track current holdings with real-time cost basis calculations and FIFO allocation</p>
+            </div>
+            <div class="card">
+                <h3>Trade Recording</h3>
+                <p>Record BUY and SELL transactions with automatic First-In-First-Out allocation</p>
+            </div>
+            <div class="card">
+                <h3>P&L Tracking</h3>
+                <p>View realized and unrealized profit/loss with CGT discount calculations</p>
+            </div>
+            <div class="card">
+                <h3>Allocation Audit</h3>
+                <p>Detailed view of how shares are allocated during sales for ATO compliance</p>
+            </div>
+            <div class="card">
+                <h3>CSV Import/Export</h3>
+                <p>Import trades from CSV files and export portfolio data</p>
+            </div>
+            <div class="card">
+                <h3>Fiscal Year Filtering</h3>
+                <p>Filter and analyze trades by Australian fiscal year periods</p>
+            </div>
+        </section>
+
+        <section class="tech-stack">
+            <div class="card">
+                <h2>Technology Stack</h2>
+                <div class="tech-grid">
+                    <div class="tech-item">
+                        <h4>.NET 8</h4>
+                        <p>Modern cross-platform framework</p>
+                    </div>
+                    <div class="tech-item">
+                        <h4>Avalonia UI</h4>
+                        <p>Cross-platform XAML-based UI framework</p>
+                    </div>
+                    <div class="tech-item">
+                        <h4>SQLite</h4>
+                        <p>Local database for data persistence</p>
+                    </div>
+                    <div class="tech-item">
+                        <h4>MVVM Pattern</h4>
+                        <p>Clean separation using CommunityToolkit.Mvvm</p>
+                    </div>
+                    <div class="tech-item">
+                        <h4>Serilog</h4>
+                        <p>Structured logging framework</p>
+                    </div>
+                    <div class="tech-item">
+                        <h4>xUnit</h4>
+                        <p>Unit testing framework</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="project-structure">
+            <div class="card">
+                <h2>Project Structure</h2>
+                <div class="structure-list">
+                    <div class="structure-item">
+                        <strong>ShareTracker.UI</strong>
+                        <p>Avalonia-based user interface with MVVM ViewModels</p>
+                    </div>
+                    <div class="structure-item">
+                        <strong>ShareTracker.Logic</strong>
+                        <p>Business logic and services (FIFO allocation, P&L calculations)</p>
+                    </div>
+                    <div class="structure-item">
+                        <strong>ShareTracker.Data</strong>
+                        <p>Data access layer with SQLite repository pattern</p>
+                    </div>
+                    <div class="structure-item">
+                        <strong>ShareTracker.Tests</strong>
+                        <p>Unit tests for business logic and FIFO allocation</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="quick-links">
+            <div class="card">
+                <h2>Quick Navigation</h2>
+                <div class="link-grid">
+                    <a href="requirements.html" class="link-card">
+                        <h3>Requirements</h3>
+                        <p>Detailed features, key concepts, and business rules</p>
+                    </a>
+                    <a href="design-overview.html" class="link-card">
+                        <h3>Design Overview</h3>
+                        <p>Architecture patterns and design decisions</p>
+                    </a>
+                    <a href="design-architecture.html" class="link-card">
+                        <h3>Architecture</h3>
+                        <p>UML diagrams and component interactions</p>
+                    </a>
+                    <a href="design-database.html" class="link-card">
+                        <h3>Database Schema</h3>
+                        <p>Entity relationships and data model</p>
+                    </a>
+                    <a href="design-assessment.html" class="link-card">
+                        <h3>Design Assessment</h3>
+                        <p>Comprehensive design review and evaluation</p>
+                    </a>
+                </div>
+            </div>
+        </section>
+
+        <section class="getting-started">
+            <div class="card">
+                <h2>Getting Started</h2>
+                <h3>Prerequisites</h3>
+                <ul>
+                    <li>.NET 8 SDK</li>
+                    <li>Visual Studio 2022, JetBrains Rider, or VS Code</li>
+                </ul>
+                
+                <h3>Building the Project</h3>
+                <pre><code>dotnet build</code></pre>
+                
+                <h3>Running the Application</h3>
+                <pre><code>dotnet run --project ShareTracker.UI</code></pre>
+                
+                <h3>Running Tests</h3>
+                <pre><code>dotnet test</code></pre>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <p>&copy; 2024 ShareTracker - AI-Assisted Development Assessment Project</p>
+            <p>Built for personal share portfolio tracking and tax reporting</p>
+        </footer>
+    </main>
+</body>
+</html>

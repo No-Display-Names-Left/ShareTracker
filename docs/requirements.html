@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Requirements - ShareTracker Documentation</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="logo">
+            <h2>ShareTracker</h2>
+            <p class="subtitle">AI-Assisted Development Assessment</p>
+        </div>
+        <ul class="nav-menu">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="requirements.html" class="active">Requirements</a></li>
+            <li class="nav-section">Design</li>
+            <li><a href="design-overview.html">Overview</a></li>
+            <li><a href="design-architecture.html">Architecture</a></li>
+            <li><a href="design-database.html">Database Schema</a></li>
+            <li class="nav-section">Assessment</li>
+            <li><a href="design-assessment.html">Design Review</a></li>
+        </ul>
+    </nav>
+
+    <main class="content">
+        <header class="page-header">
+            <h1>Requirements & Features</h1>
+            <p class="lead">Functional requirements and key business concepts</p>
+        </header>
+
+        <section>
+            <div class="card">
+                <h2>Core Features</h2>
+                
+                <h3>Portfolio Management</h3>
+                <p>
+                    Track your current holdings with real-time cost basis calculations. The portfolio view provides:
+                </p>
+                <ul>
+                    <li>Current quantity held for each ticker</li>
+                    <li>Average cost per share (including proportional brokerage)</li>
+                    <li>Total cost basis for all holdings</li>
+                    <li>Real-time position value calculations</li>
+                </ul>
+
+                <h3>Trade Recording</h3>
+                <p>
+                    Record BUY and SELL transactions with automatic FIFO (First-In-First-Out) allocation:
+                </p>
+                <ul>
+                    <li><strong>BUY Trades:</strong> Creates inventory lots for tracking</li>
+                    <li><strong>SELL Trades:</strong> Automatically allocates against oldest lots (FIFO)</li>
+                    <li>Supports partial lot consumption</li>
+                    <li>Records trade date, quantity, price, and brokerage</li>
+                    <li>Validates sufficient quantity before allowing sales</li>
+                </ul>
+
+                <h3>Profit & Loss Tracking</h3>
+                <p>
+                    View realized and unrealized P&L for your positions:
+                </p>
+                <ul>
+                    <li><strong>Realized P&L:</strong> Profit/loss from completed sales</li>
+                    <li><strong>Unrealized P&L:</strong> Paper profit/loss on current holdings</li>
+                    <li>Capital Gains Tax (CGT) discount calculations (50% for holdings > 365 days)</li>
+                    <li>Holding period tracking for each lot</li>
+                </ul>
+
+                <h3>Allocation Audit</h3>
+                <p>
+                    Detailed view of how shares are allocated during sales:
+                </p>
+                <ul>
+                    <li>See which buy lots were used for each sale</li>
+                    <li>Verify FIFO allocation accuracy</li>
+                    <li>Calculate holding periods for CGT reporting</li>
+                    <li>Audit trail for ATO compliance</li>
+                </ul>
+
+                <h3>CSV Import/Export</h3>
+                <p>
+                    Import trades from CSV files and export portfolio/trade data:
+                </p>
+                <ul>
+                    <li>Import from broker CSV exports</li>
+                    <li>Preview import data before committing</li>
+                    <li>Export portfolio summary to CSV</li>
+                    <li>Export trade history with filters</li>
+                    <li>Standard CSV format: Date, Side, Ticker, Quantity, Price, Brokerage</li>
+                </ul>
+
+                <h3>Fiscal Year Filtering</h3>
+                <p>
+                    Filter and analyze trades by Australian fiscal year (July 1 - June 30):
+                </p>
+                <ul>
+                    <li>Quick filters for current and previous fiscal years</li>
+                    <li>Custom date range selection</li>
+                    <li>Filter by trade side (BUY, SELL, or ALL)</li>
+                    <li>Filter by ticker symbol</li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Key Business Concepts</h2>
+
+                <h3>FIFO Allocation</h3>
+                <div class="alert alert-info">
+                    <strong>Australian Tax Office (ATO) Requirement:</strong> The application uses First-In-First-Out (FIFO) 
+                    allocation for share sales, which is required for Australian tax reporting.
+                </div>
+                <p>
+                    When shares are sold, the system automatically allocates them against the oldest purchase lots first. 
+                    This ensures compliance with ATO regulations and accurate capital gains calculations.
+                </p>
+                
+                <h4>FIFO Example:</h4>
+                <ol>
+                    <li><strong>Buy 100 BHP @ $40 on Jan 1</strong> - Creates Lot #1 (qty: 100)</li>
+                    <li><strong>Buy 50 BHP @ $42 on Feb 1</strong> - Creates Lot #2 (qty: 50)</li>
+                    <li><strong>Sell 120 BHP @ $45 on Mar 1</strong> - Allocates:
+                        <ul>
+                            <li>100 shares from Lot #1 (depletes lot)</li>
+                            <li>20 shares from Lot #2 (30 shares remain)</li>
+                        </ul>
+                    </li>
+                </ol>
+
+                <h3>Cost Basis Calculation</h3>
+                <p>
+                    The cost per share includes both the purchase price and proportional brokerage fees from the buy transaction:
+                </p>
+                <pre><code>Cost Basis per Share = (Purchase Price + (Brokerage / Quantity))</code></pre>
+                <p><strong>Example:</strong></p>
+                <ul>
+                    <li>Buy 100 shares @ $40.00</li>
+                    <li>Brokerage: $29.95</li>
+                    <li>Cost Basis = $40.00 + ($29.95 / 100) = $40.30 per share</li>
+                </ul>
+
+                <h3>Realized P&L Calculation</h3>
+                <p>
+                    When shares are sold, realized P&L is calculated taking into account:
+                </p>
+                <ul>
+                    <li>Buy price + proportional buy brokerage</li>
+                    <li>Sell price - proportional sell brokerage</li>
+                    <li>Holding period for CGT discount eligibility</li>
+                </ul>
+                
+                <h4>Formula:</h4>
+                <pre><code>Realized P&L = Quantity × (Sell Price - Sell Brokerage/Share - Buy Cost Basis)</code></pre>
+
+                <h4>CGT Discount:</h4>
+                <p>
+                    If shares are held for more than 365 days, they qualify for the 50% CGT discount:
+                </p>
+                <ul>
+                    <li><strong>Gross P&L:</strong> Full profit/loss amount</li>
+                    <li><strong>Post-Discount P&L:</strong> For gains > 365 days, only 50% is taxable</li>
+                </ul>
+
+                <h3>Transaction Management</h3>
+                <p>
+                    All SELL operations are wrapped in database transactions to ensure data integrity:
+                </p>
+                <ul>
+                    <li>Create SELL trade record</li>
+                    <li>Create allocation records (FIFO mapping)</li>
+                    <li>Update lot quantities</li>
+                    <li>If any step fails, entire operation is rolled back</li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Business Rules</h2>
+                
+                <h3>Trade Validation</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Rule</th>
+                            <th>Description</th>
+                            <th>Error Message</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>Ticker Required</td>
+                            <td>Ticker symbol must not be empty</td>
+                            <td>"Ticker required"</td>
+                        </tr>
+                        <tr>
+                            <td>Quantity > 0</td>
+                            <td>Quantity must be a positive integer</td>
+                            <td>"Quantity must be an integer > 0"</td>
+                        </tr>
+                        <tr>
+                            <td>Price > 0</td>
+                            <td>Price must be a positive decimal</td>
+                            <td>"Price must be a number > 0"</td>
+                        </tr>
+                        <tr>
+                            <td>Brokerage >= 0</td>
+                            <td>Brokerage must be non-negative</td>
+                            <td>"Brokerage must be >= 0"</td>
+                        </tr>
+                        <tr>
+                            <td>Sufficient Quantity (SELL)</td>
+                            <td>Cannot sell more shares than owned</td>
+                            <td>"Insufficient quantity to sell under FIFO (available: X)"</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Data Integrity Rules</h3>
+                <ul>
+                    <li><strong>Foreign Key Constraints:</strong> All references between tables are enforced</li>
+                    <li><strong>Check Constraints:</strong> Trade side must be 'BUY' or 'SELL'</li>
+                    <li><strong>Transaction Safety:</strong> SELL operations are atomic (all-or-nothing)</li>
+                    <li><strong>FIFO Ordering:</strong> Lots ordered by acquired date ASC, then ID ASC</li>
+                </ul>
+
+                <h3>Database Constraints</h3>
+                <pre><code>-- Trade side constraint
+CHECK (side IN ('BUY', 'SELL'))
+
+-- Positive quantity constraint
+CHECK (quantity > 0)
+
+-- Positive price constraint
+CHECK (priceaud > 0)
+
+-- Non-negative brokerage constraint
+CHECK (brokerageaud >= 0)
+
+-- Foreign keys
+FOREIGN KEY (assetid) REFERENCES asset(id)
+FOREIGN KEY (buytxnid) REFERENCES trade(id)
+FOREIGN KEY (selltxnid) REFERENCES trade(id)
+FOREIGN KEY (lotid) REFERENCES lot(id)</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Logging Requirements</h2>
+                
+                <h3>Log Levels</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Level</th>
+                            <th>Usage</th>
+                            <th>Examples</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><span class="badge badge-info">Information</span></td>
+                            <td>Normal operations and user actions</td>
+                            <td>Application start, trade added, import completed</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-info">Debug</span></td>
+                            <td>Detailed diagnostic information</td>
+                            <td>Query results, filter operations, FIFO allocation details</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-warning">Warning</span></td>
+                            <td>Unexpected but handled situations</td>
+                            <td>Insufficient quantity for sale, unknown asset</td>
+                        </tr>
+                        <tr>
+                            <td><span class="badge badge-warning">Error</span></td>
+                            <td>Exceptions and failures</td>
+                            <td>Database errors, import failures, transaction rollbacks</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>What Gets Logged</h3>
+                <h4>Application Lifecycle</h4>
+                <ul>
+                    <li>Application startup and initialization</li>
+                    <li>Database connection and schema initialization</li>
+                    <li>Application shutdown</li>
+                </ul>
+
+                <h4>User Operations</h4>
+                <ul>
+                    <li><strong>Trade Operations:</strong> All BUY/SELL transactions with full details (ticker, quantity, price, brokerage)</li>
+                    <li><strong>Import Operations:</strong> CSV file selection, parsing results, import completion</li>
+                    <li><strong>Export Operations:</strong> File exports with destination paths</li>
+                    <li><strong>Portfolio Queries:</strong> Data retrieval operations</li>
+                    <li><strong>FIFO Allocations:</strong> Detailed share allocation during sales</li>
+                </ul>
+
+                <h4>Error Conditions</h4>
+                <ul>
+                    <li>Database connection failures</li>
+                    <li>Transaction rollback scenarios</li>
+                    <li>Data validation errors</li>
+                    <li>Import/export failures</li>
+                    <li>All exceptions with full stack traces and context</li>
+                </ul>
+
+                <h3>Log File Management</h3>
+                <ul>
+                    <li><strong>Location:</strong> User's LocalApplicationData folder</li>
+                    <li><strong>Format:</strong> <code>sharetracker-YYYYMMDD.log</code></li>
+                    <li><strong>Rolling:</strong> Daily rotation</li>
+                    <li><strong>Retention:</strong> 30 days (automatic cleanup)</li>
+                    <li><strong>Privacy:</strong> Logs stored locally, never transmitted</li>
+                </ul>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <p>&copy; 2024 ShareTracker - AI-Assisted Development Assessment Project</p>
+            <p>Built for personal share portfolio tracking and tax reporting</p>
+        </footer>
+    </main>
+</body>
+</html>

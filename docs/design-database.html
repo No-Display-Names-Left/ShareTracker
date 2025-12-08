@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Database Schema - ShareTracker Documentation</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="logo">
+            <h2>ShareTracker</h2>
+            <p class="subtitle">AI-Assisted Development Assessment</p>
+        </div>
+        <ul class="nav-menu">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="requirements.html">Requirements</a></li>
+            <li class="nav-section">Design</li>
+            <li><a href="design-overview.html">Overview</a></li>
+            <li><a href="design-architecture.html">Architecture</a></li>
+            <li><a href="design-database.html" class="active">Database Schema</a></li>
+            <li class="nav-section">Assessment</li>
+            <li><a href="design-assessment.html">Design Review</a></li>
+        </ul>
+    </nav>
+
+    <main class="content">
+        <header class="page-header">
+            <h1>Database Schema</h1>
+            <p class="lead">Entity relationships and data model</p>
+        </header>
+
+        <section>
+            <div class="card">
+                <h2>Entity Relationship Diagram</h2>
+                <div class="diagram-container">
+<pre>+-------------------+
+|      asset        |
++-------------------+
+| * id (PK)         |
+|   ticker          |
+|   name            |
++-------------------+
+         |
+         | 1:N
+         v
++---------------------+
+|       trade         |
++---------------------+
+| * id (PK)           |
+| * assetid (FK)      |
+|   side              |
+|   tradedate         |
+|   quantity          |
+|   priceaud          |
+|   brokerageaud      |
+|   createdat         |
++---------------------+
+         |
+         | 1:N (SELL trades)
+         v
++---------------------+          +-----------------+
+|    allocation       |          |      lot        |
++---------------------+          +-----------------+
+| * id (PK)           |   N:1    | * id (PK)       |
+| * selltxnid (FK) ---+--------->| * assetid (FK)  |
+| * lotid (FK) -------+--------->| * buytxnid (FK) |
+|   qtyused           |          |   acquireddate  |
+|   createdat         |          |   qtyopen       |
++---------------------+          |   qtyinitial    |
+                                 +-----------------+
+                                          ^
+                                          | 1:N (BUY trades)
+                                          |
+                                 +--------+
+                                 |
+                           +---------------------+
+                           |       trade         |
+                           |   (buytxnid)        |
+                           +---------------------+
+</pre>
+                </div>
+                <p><strong>Legend:</strong></p>
+                <ul>
+                    <li>* = Primary Key or Foreign Key</li>
+                    <li>1:N = One-to-Many relationship</li>
+                    <li>N:1 = Many-to-One relationship</li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Table Definitions</h2>
+
+                <h3>asset</h3>
+                <p>Primary table for stock ticker symbols</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>INTEGER</td>
+                            <td>PRIMARY KEY</td>
+                            <td>Unique asset identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>ticker</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL, UNIQUE</td>
+                            <td>Stock ticker symbol (e.g., BHP, CBA)</td>
+                        </tr>
+                        <tr>
+                            <td><strong>name</strong></td>
+                            <td>TEXT</td>
+                            <td>NULL</td>
+                            <td>Company name</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>trade</h3>
+                <p>Records all BUY and SELL transactions</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>INTEGER</td>
+                            <td>PRIMARY KEY</td>
+                            <td>Unique trade identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>assetid</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, FK ? asset(id)</td>
+                            <td>Reference to asset</td>
+                        </tr>
+                        <tr>
+                            <td><strong>side</strong></td>
+                            <td>TEXT</td>
+                            <td>NOT NULL, CHECK ('BUY', 'SELL')</td>
+                            <td>Trade direction</td>
+                        </tr>
+                        <tr>
+                            <td><strong>tradedate</strong></td>
+                            <td>DATE</td>
+                            <td>NOT NULL</td>
+                            <td>Date of trade execution</td>
+                        </tr>
+                        <tr>
+                            <td><strong>quantity</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, CHECK (> 0)</td>
+                            <td>Number of shares</td>
+                        </tr>
+                        <tr>
+                            <td><strong>priceaud</strong></td>
+                            <td>NUMERIC</td>
+                            <td>NOT NULL, CHECK (> 0)</td>
+                            <td>Price per share in AUD</td>
+                        </tr>
+                        <tr>
+                            <td><strong>brokerageaud</strong></td>
+                            <td>NUMERIC</td>
+                            <td>NOT NULL, DEFAULT 0, CHECK (>= 0)</td>
+                            <td>Brokerage fee in AUD</td>
+                        </tr>
+                        <tr>
+                            <td><strong>createdat</strong></td>
+                            <td>DATETIME</td>
+                            <td>NOT NULL, DEFAULT CURRENT_TIMESTAMP</td>
+                            <td>Record creation timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>lot</h3>
+                <p>Inventory tracking for purchased shares (created only for BUY trades)</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>INTEGER</td>
+                            <td>PRIMARY KEY</td>
+                            <td>Unique lot identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>assetid</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, FK ? asset(id)</td>
+                            <td>Reference to asset</td>
+                        </tr>
+                        <tr>
+                            <td><strong>buytxnid</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, FK ? trade(id)</td>
+                            <td>Reference to BUY trade</td>
+                        </tr>
+                        <tr>
+                            <td><strong>acquireddate</strong></td>
+                            <td>DATE</td>
+                            <td>NOT NULL</td>
+                            <td>Date shares were acquired</td>
+                        </tr>
+                        <tr>
+                            <td><strong>qtyopen</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL</td>
+                            <td>Remaining unallocated quantity</td>
+                        </tr>
+                        <tr>
+                            <td><strong>qtyinitial</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL</td>
+                            <td>Original quantity purchased</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>allocation</h3>
+                <p>FIFO allocation mapping between SELL trades and lots</p>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Column</th>
+                            <th>Type</th>
+                            <th>Constraints</th>
+                            <th>Description</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td><strong>id</strong></td>
+                            <td>INTEGER</td>
+                            <td>PRIMARY KEY</td>
+                            <td>Unique allocation identifier</td>
+                        </tr>
+                        <tr>
+                            <td><strong>selltxnid</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, FK ? trade(id)</td>
+                            <td>Reference to SELL trade</td>
+                        </tr>
+                        <tr>
+                            <td><strong>lotid</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, FK ? lot(id)</td>
+                            <td>Reference to lot</td>
+                        </tr>
+                        <tr>
+                            <td><strong>qtyused</strong></td>
+                            <td>INTEGER</td>
+                            <td>NOT NULL, CHECK (> 0)</td>
+                            <td>Quantity allocated from lot</td>
+                        </tr>
+                        <tr>
+                            <td><strong>createdat</strong></td>
+                            <td>DATETIME</td>
+                            <td>NOT NULL, DEFAULT CURRENT_TIMESTAMP</td>
+                            <td>Record creation timestamp</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>FIFO Allocation Example</h2>
+                
+                <h3>Scenario:</h3>
+                <ol>
+                    <li><strong>Buy 100 BHP @ $40</strong> ? Creates Lot #1 (qtyopen=100)</li>
+                    <li><strong>Buy 50 BHP @ $42</strong> ? Creates Lot #2 (qtyopen=50)</li>
+                    <li><strong>Sell 120 BHP @ $45</strong> ? Creates allocations:
+                        <ul>
+                            <li>Allocation #1: Lot #1, qtyused=100</li>
+                            <li>Allocation #2: Lot #2, qtyused=20</li>
+                            <li>Lot #1: qtyopen=0 (depleted)</li>
+                            <li>Lot #2: qtyopen=30 (partially used)</li>
+                        </ul>
+                    </li>
+                </ol>
+
+                <h3>Database State After SELL:</h3>
+                
+                <h4>trade table:</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>id</th>
+                            <th>assetid</th>
+                            <th>side</th>
+                            <th>quantity</th>
+                            <th>priceaud</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>1</td>
+                            <td>BUY</td>
+                            <td>100</td>
+                            <td>40.00</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td>1</td>
+                            <td>BUY</td>
+                            <td>50</td>
+                            <td>42.00</td>
+                        </tr>
+                        <tr>
+                            <td>3</td>
+                            <td>1</td>
+                            <td>SELL</td>
+                            <td>120</td>
+                            <td>45.00</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h4>lot table:</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>id</th>
+                            <th>assetid</th>
+                            <th>buytxnid</th>
+                            <th>qtyopen</th>
+                            <th>qtyinitial</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>1</td>
+                            <td>1</td>
+                            <td>0</td>
+                            <td>100</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td>1</td>
+                            <td>2</td>
+                            <td>30</td>
+                            <td>50</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h4>allocation table:</h4>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>id</th>
+                            <th>selltxnid</th>
+                            <th>lotid</th>
+                            <th>qtyused</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>1</td>
+                            <td>3</td>
+                            <td>1</td>
+                            <td>100</td>
+                        </tr>
+                        <tr>
+                            <td>2</td>
+                            <td>3</td>
+                            <td>2</td>
+                            <td>20</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <div class="alert alert-info">
+                    <strong>FIFO Rule:</strong> Shares are always allocated from the oldest lot first (by acquireddate, then id).
+                    This ensures compliance with Australian Tax Office (ATO) capital gains tax reporting requirements.
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Key SQL Query Patterns</h2>
+
+                <h3>Portfolio Summary</h3>
+                <pre><code>SELECT 
+    a.ticker,
+    COALESCE(SUM(l.qtyopen), 0) as total_qty,
+    CASE 
+        WHEN SUM(l.qtyopen) > 0 
+        THEN SUM(l.qtyopen * (t.priceaud + t.brokerageaud / l.qtyinitial)) 
+             / SUM(l.qtyopen)
+        ELSE 0 
+    END as avg_price
+FROM lot l
+JOIN trade t ON t.id = l.buytxnid
+JOIN asset a ON a.id = l.assetid
+WHERE l.qtyopen > 0
+GROUP BY a.ticker;</code></pre>
+
+                <h3>Realized P&L for Ticker</h3>
+                <pre><code>SELECT 
+    a.qtyused * (
+        st.priceaud 
+        - (bt.priceaud + bt.brokerageaud / l.qtyinitial)
+        - st.brokerageaud / st.quantity
+    ) as realized_pnl
+FROM allocation a
+JOIN lot l ON l.id = a.lotid
+JOIN trade bt ON bt.id = l.buytxnid
+JOIN trade st ON st.id = a.selltxnid
+JOIN asset ar ON ar.id = l.assetid
+WHERE ar.ticker = 'BHP';</code></pre>
+
+                <h3>Available Quantity for SELL</h3>
+                <pre><code>SELECT COALESCE(SUM(qtyopen), 0)
+FROM lot
+WHERE assetid = ?;</code></pre>
+
+                <h3>Get Open Lots (FIFO Order)</h3>
+                <pre><code>SELECT id, assetid, buytxnid, acquireddate, qtyopen, qtyinitial
+FROM lot
+WHERE assetid = ? AND qtyopen > 0
+ORDER BY acquireddate ASC, id ASC;</code></pre>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Data Integrity Constraints</h2>
+
+                <h3>Foreign Keys</h3>
+                <ul>
+                    <li><code>PRAGMA foreign_keys = ON;</code> enforced on connection</li>
+                    <li>Cascade deletes not enabled (prevent accidental data loss)</li>
+                    <li>All foreign key relationships validated at insert/update</li>
+                </ul>
+
+                <h3>Check Constraints</h3>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Table</th>
+                            <th>Constraint</th>
+                            <th>Purpose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>trade</td>
+                            <td><code>side IN ('BUY', 'SELL')</code></td>
+                            <td>Only valid trade types allowed</td>
+                        </tr>
+                        <tr>
+                            <td>trade</td>
+                            <td><code>quantity > 0</code></td>
+                            <td>Prevent zero or negative quantities</td>
+                        </tr>
+                        <tr>
+                            <td>trade</td>
+                            <td><code>priceaud > 0</code></td>
+                            <td>Price must be positive</td>
+                        </tr>
+                        <tr>
+                            <td>trade</td>
+                            <td><code>brokerageaud >= 0</code></td>
+                            <td>Brokerage cannot be negative</td>
+                        </tr>
+                        <tr>
+                            <td>allocation</td>
+                            <td><code>qtyused > 0</code></td>
+                            <td>Allocation must use at least 1 share</td>
+                        </tr>
+                    </tbody>
+                </table>
+
+                <h3>Application-Level Constraints</h3>
+                <ul>
+                    <li>SELL quantity must not exceed available quantity (enforced in <code>ShareService.Sell</code>)</li>
+                    <li>FIFO ordering enforced by <code>ORDER BY acquireddate ASC, id ASC</code></li>
+                    <li>Transactions ensure atomic SELL operations with multiple allocations</li>
+                    <li>Lot <code>qtyopen</code> must always be &lt;= <code>qtyinitial</code></li>
+                </ul>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <p>&copy; 2024 ShareTracker - AI-Assisted Development Assessment Project</p>
+            <p>Built for personal share portfolio tracking and tax reporting</p>
+        </footer>
+    </main>
+</body>
+</html>

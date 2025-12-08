@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Architecture - ShareTracker Documentation</title>
+    <link rel="stylesheet" href="styles/main.css">
+</head>
+<body>
+    <nav class="sidebar">
+        <div class="logo">
+            <h2>ShareTracker</h2>
+            <p class="subtitle">AI-Assisted Development Assessment</p>
+        </div>
+        <ul class="nav-menu">
+            <li><a href="index.html">Home</a></li>
+            <li><a href="requirements.html">Requirements</a></li>
+            <li class="nav-section">Design</li>
+            <li><a href="design-overview.html">Overview</a></li>
+            <li><a href="design-architecture.html" class="active">Architecture</a></li>
+            <li><a href="design-database.html">Database Schema</a></li>
+            <li class="nav-section">Assessment</li>
+            <li><a href="design-assessment.html">Design Review</a></li>
+        </ul>
+    </nav>
+
+    <main class="content">
+        <header class="page-header">
+            <h1>Architecture Diagrams</h1>
+            <p class="lead">Component interactions and data flow</p>
+        </header>
+
+        <section>
+            <div class="card">
+                <h2>High-Level Architecture Diagram</h2>
+                <div class="diagram-container">
+<pre>+==================================================================+
+|                    PRESENTATION LAYER (UI)                       |
+|                    ShareTracker.UI                               |
++==================================================================+
+|                                                                  |
+|  +-------------------+              +-------------------+        |
+|  |   MainWindow      |              | AddTradeWindow    |        |
+|  |   View            |              | View              |        |
+|  +-------------------+              +-------------------+        |
+|          |                                   |                   |
+|          | binds to                          | binds to          |
+|          v                                   v                   |
+|  +-------------------+              +-------------------+        |
+|  | MainWindowVM      |              | AddTradeViewModel |        |
+|  | ViewModel         |              | ViewModel         |        |
+|  +-------------------+              +-------------------+        |
+|  | - _service        |                       |                   |
+|  | - _logger         |                       |                   |
+|  |                   |                       | creates           |
+|  | + Portfolio       |                       | trade via         |
+|  | + Trades          |                       |                   |
+|  | + Commands        |                       |                   |
+|  +-------------------+                       |                   |
+|          |                                   |                   |
+|          | uses                              |                   |
++========= | ================================= | ==================+
+           |                                   |
+           v                                   v
++==================================================================+
+|                   BUSINESS LOGIC LAYER                           |
+|                   ShareTracker.Logic                             |
++==================================================================+
+|                                                                  |
+|  +------------------------------------------------------------+  |
+|  |                    ShareService                            |  |
+|  |                    Service                                 |  |
+|  +------------------------------------------------------------+  |
+|  | - _repository : Repository                                 |  |
+|  | - _logger : ILogger                                        |  |
+|  |                                                            |  |
+|  | + Buy(ticker, date, qty, price, brokerage) : int          |  |
+|  | + Sell(ticker, date, qty, price, brokerage) : int         |  |
+|  | + GetPortfolioSummary() : List&lt;PortfolioRow&gt;              |  |
+|  | + GetTradesWithTickerInRange(...) : List&lt;...&gt;             |  |
+|  | + GetAllocationsAudit(...) : List&lt;AllocationAuditDto&gt;     |  |
+|  | + GetRealizedPnlSummary(ticker) : PnlSummary              |  |
+|  |                                                            |  |
+|  | FIFO Allocation Logic | P&L Calculations | Validation     |  |
+|  +------------------------------------------------------------+  |
+|          |                                                        |
+|          | uses                                                   |
++========= | ===================================================== +
+           v
++==================================================================+
+|                    DATA ACCESS LAYER                             |
+|                    ShareTracker.Data                             |
++==================================================================+
+|                                                                  |
+|  +------------------------------------------------------------+  |
+|  |                    Repository                              |  |
+|  |                    Repository                              |  |
+|  +------------------------------------------------------------+  |
+|  | - _conn : SqliteConnection                                 |  |
+|  | - _transaction : SqliteTransaction                         |  |
+|  | - _logger : ILogger                                        |  |
+|  |                                                            |  |
+|  | + Initialize()                                             |  |
+|  | + BeginTransaction() / CommitTransaction()                 |  |
+|  | + CreateAsset(ticker, name) : int                          |  |
+|  | + CreateTrade(...) : int                                   |  |
+|  | + CreateLot(...) : int                                     |  |
+|  | + CreateAllocation(...) : int                              |  |
+|  | + GetOpenLots(assetId) : List&lt;LotDto&gt;                      |  |
+|  | + GetPortfolioSummary() : List&lt;PortfolioRow&gt;               |  |
+|  | + UpdateLotQtyOpen(lotId, newQty)                          |  |
+|  |                                                            |  |
+|  | SQL Queries | Transactions | CRUD Operations              |  |
+|  +------------------------------------------------------------+  |
+|          |                                                        |
+|          | queries/updates                                        |
++========= | ===================================================== +
+           v
++==================================================================+
+|                        DATABASE                                  |
++==================================================================+
+|                                                                  |
+|  +----------------+  +----------------+  +----------------+      |
+|  |     asset      |  |     trade      |  |      lot       |      |
+|  +----------------+  +----------------+  +----------------+      |
+|  | PK id          |  | PK id          |  | PK id          |      |
+|  |    ticker      |  | FK assetid     |  | FK assetid     |      |
+|  |    name        |  |    side        |  | FK buytxnid    |      |
+|  +----------------+  |    tradedate   |  |    qtyopen     |      |
+|                      |    quantity    |  |    qtyinitial  |      |
+|  +----------------+  |    priceaud    |  +----------------+      |
+|  |  allocation    |  |    brokerageaud|                          |
+|  +----------------+  +----------------+                          |
+|  | PK id          |                                              |
+|  | FK selltxnid   |         SQLite Database                      |
+|  | FK lotid       |         (sharetracker.db)                    |
+|  |    qtyused     |                                              |
+|  +----------------+                                              |
+|                                                                  |
++==================================================================+
+</pre>
+                </div>
+                <p><strong>Legend:</strong></p>
+                <ul>
+                    <li>PK = Primary Key</li>
+                    <li>FK = Foreign Key</li>
+                    <li>Double-line boxes (+==+) represent architectural layers</li>
+                    <li>Single-line boxes (+--+) represent classes/components</li>
+                </ul>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Data Flow: Adding a BUY Trade</h2>
+                <div class="diagram-container">
+<pre>User Input (AddTradeWindow)
+    |
+    v
+AddTradeViewModel.CreateResult()
+    |
+    v
+MainWindowViewModel.OnAddTrade()
+    |
+    v
+ShareService.Buy(ticker, date, qty, price, brokerage)
+    |
+    +--&gt; Repository.GetAssetIdByTicker(ticker)
+    |    (or CreateAsset if new)
+    |
+    +--&gt; Repository.CreateTrade(assetId, "BUY", ...)
+    |
+    +--&gt; Repository.CreateLot(assetId, tradeId, ...)
+    |
+    v
+Database Updates (asset, trade, lot tables)
+    |
+    v
+UI Updates (Portfolio and Trades refresh)
+</pre>
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Data Flow: Selling Shares (FIFO)</h2>
+                <div class="diagram-container">
+<pre>User Input (AddTradeWindow)
+    |
+    v
+ShareService.Sell(ticker, date, qty, price, brokerage)
+    |
+    +--&gt; Repository.GetAssetIdByTicker(ticker)
+    |    (check exists)
+    |
+    +--&gt; Repository.GetAvailableQuantity(assetId)
+    |    (validate sufficient qty)
+    |
+    +--&gt; Repository.BeginTransaction()
+    |
+    +--&gt; Repository.CreateTrade(assetId, "SELL", ...)
+    |
+    +--&gt; Repository.GetOpenLots(assetId)
+    |    (ordered by acquireddate ASC - FIFO)
+    |
+    +--&gt; FOR EACH lot (FIFO order):
+    |        Repository.CreateAllocation(sellTxnId, lotId, qtyUsed)
+    |        Repository.UpdateLotQtyOpen(lotId, newQtyOpen)
+    |
+    +--&gt; Repository.CommitTransaction()
+    |
+    v
+Database Updates (trade, allocation, lot tables)
+    |
+    v
+UI Updates (Portfolio and Trades refresh)
+</pre>
+                </div>
+                <div class="alert alert-info">
+                    <strong>FIFO Implementation:</strong> The SELL operation atomically allocates shares from the 
+                    oldest lots first, ensuring compliance with Australian Tax Office (ATO) reporting requirements.
+                </div>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Component Interactions</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>From</th>
+                            <th>To</th>
+                            <th>Relationship</th>
+                            <th>Purpose</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr>
+                            <td>View</td>
+                            <td>ViewModel</td>
+                            <td>Data Binding</td>
+                            <td>UI updates automatically when ViewModel properties change</td>
+                        </tr>
+                        <tr>
+                            <td>ViewModel</td>
+                            <td>Service</td>
+                            <td>Method Calls</td>
+                            <td>Execute business operations (Buy, Sell, Get Portfolio)</td>
+                        </tr>
+                        <tr>
+                            <td>Service</td>
+                            <td>Repository</td>
+                            <td>Method Calls</td>
+                            <td>Access and update data (CRUD operations)</td>
+                        </tr>
+                        <tr>
+                            <td>Repository</td>
+                            <td>SQLite</td>
+                            <td>SQL Queries</td>
+                            <td>Persist and retrieve data from database</td>
+                        </tr>
+                        <tr>
+                            <td>All Layers</td>
+                            <td>ILogger</td>
+                            <td>Logging Calls</td>
+                            <td>Diagnostics, audit trail, and troubleshooting</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <section>
+            <div class="card">
+                <h2>Recommended Reading Order</h2>
+                <p>To understand the codebase effectively, follow this order:</p>
+                <ol>
+                    <li>
+                        <strong>Database Schema</strong> (design-database.html)
+                        <p>Understand the data model, relationships, and constraints first</p>
+                    </li>
+                    <li>
+                        <strong>Repository Implementation</strong> (ShareTracker.Data/Repository.cs)
+                        <p>See how data access is abstracted and transactions are managed</p>
+                    </li>
+                    <li>
+                        <strong>Service Layer</strong> (ShareTracker.Logic/ShareService.cs)
+                        <p>Understand business logic, FIFO allocation, and P&L calculations</p>
+                    </li>
+                    <li>
+                        <strong>ViewModels</strong> (ShareTracker.UI/ViewModels/)
+                        <p>See how UI logic is separated and data binding works</p>
+                    </li>
+                </ol>
+                <p>This order follows the dependency flow: <strong>data ? logic ? presentation</strong></p>
+            </div>
+        </section>
+
+        <footer class="page-footer">
+            <p>&copy; 2024 ShareTracker - AI-Assisted Development Assessment Project</p>
+            <p>Built for personal share portfolio tracking and tax reporting</p>
+        </footer>
+    </main>
+</body>
+</html>

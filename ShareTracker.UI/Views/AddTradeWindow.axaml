@@ -1,20 +1,16 @@
 <Window xmlns="https://github.com/avaloniaui"
-xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-xmlns:sys="clr-namespace:System;assembly=System.Runtime"
-x:Class="ShareTracker.UI.Views.AddTradeWindow"
-Title="Add Trade"
-Width="420" SizeToContent="Height"
-CanResize="False"
-WindowStartupLocation="CenterOwner">
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:sys="clr-namespace:System;assembly=System.Runtime"
+        x:Class="ShareTracker.UI.Views.AddTradeWindow"
+        Title="Add Trade"
+        Width="420" Height="360">
   <Grid Margin="12">
     <Grid.ColumnDefinitions>
-      <ColumnDefinition Width="110" />
+      <ColumnDefinition Width="90" />
       <ColumnDefinition Width="*" />
+      <ColumnDefinition Width="Auto" />
     </Grid.ColumnDefinitions>
     <Grid.RowDefinitions>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
-      <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
       <RowDefinition Height="Auto"/>
@@ -26,29 +22,30 @@ WindowStartupLocation="CenterOwner">
 
     <TextBlock Text="Ticker:" VerticalAlignment="Center" Grid.Row="0" Grid.Column="0"/>
     <ComboBox x:Name="TickerCombo" Grid.Row="0" Grid.Column="1" IsEditable="True" ItemsSource="{Binding KnownTickers}" SelectedItem="{Binding Ticker, Mode=TwoWay}" />
-    <TextBlock Foreground="Red" Text="{Binding TickerError}" Grid.Row="1" Grid.Column="1" Margin="0,2,0,4" />
+    <Button Grid.Row="0" Grid.Column="2" Content="Add Ticker" Click="AddTicker_Click" IsEnabled="{Binding CanAddTicker}" Margin="8,0,0,0" />
+    <TextBlock Foreground="Red" Text="{Binding TickerError}" Grid.Row="0" Grid.Column="2" Margin="8,0,0,0" />
 
-    <TextBlock Text="Side:" VerticalAlignment="Center" Grid.Row="2" Grid.Column="0"/>
-    <ComboBox Grid.Row="2" Grid.Column="1" SelectedItem="{Binding Side, Mode=TwoWay}">
+    <TextBlock Text="Side:" VerticalAlignment="Center" Grid.Row="1" Grid.Column="0"/>
+    <ComboBox Grid.Row="1" Grid.Column="1" SelectedItem="{Binding Side, Mode=TwoWay}">
       <sys:String>BUY</sys:String>
       <sys:String>SELL</sys:String>
     </ComboBox>
 
-    <TextBlock Text="Date:" VerticalAlignment="Center" Grid.Row="3" Grid.Column="0"/>
-    <DatePicker Grid.Row="3" Grid.Column="1" SelectedDate="{Binding TradeDate, Mode=TwoWay}" />
+    <TextBlock Text="Date:" VerticalAlignment="Center" Grid.Row="2" Grid.Column="0"/>
+    <DatePicker Grid.Row="2" Grid.Column="1" SelectedDate="{Binding TradeDate, Mode=TwoWay}" />
 
-    <TextBlock Text="Quantity:" VerticalAlignment="Center" Grid.Row="4" Grid.Column="0"/>
-    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Quantity, Mode=TwoWay}" />
-    <TextBlock Foreground="Red" Text="{Binding QuantityError}" Grid.Row="5" Grid.Column="1" Margin="0,2,0,4" />
+    <TextBlock Text="Quantity:" VerticalAlignment="Center" Grid.Row="3" Grid.Column="0"/>
+    <TextBox Grid.Row="3" Grid.Column="1" Text="{Binding Quantity, Mode=TwoWay}" />
+    <TextBlock Foreground="Red" Text="{Binding QuantityError}" Grid.Row="3" Grid.Column="2" Margin="8,0,0,0" />
 
-    <TextBlock Text="Price (AUD):" VerticalAlignment="Center" Grid.Row="6" Grid.Column="0"/>
-    <TextBox Grid.Row="6" Grid.Column="1" Text="{Binding Price, Mode=TwoWay}" />
-    <TextBlock Foreground="Red" Text="{Binding PriceError}" Grid.Row="7" Grid.Column="1" Margin="0,2,0,4" />
+    <TextBlock Text="Price (AUD):" VerticalAlignment="Center" Grid.Row="4" Grid.Column="0"/>
+    <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Price, Mode=TwoWay}" />
+    <TextBlock Foreground="Red" Text="{Binding PriceError}" Grid.Row="4" Grid.Column="2" Margin="8,0,0,0" />
 
-    <TextBlock Text="Brokerage (AUD):" VerticalAlignment="Center" Grid.Row="8" Grid.Column="0"/>
-    <TextBox Grid.Row="8" Grid.Column="1" Text="{Binding Brokerage, Mode=TwoWay}" />
+    <TextBlock Text="Brokerage (AUD):" VerticalAlignment="Center" Grid.Row="5" Grid.Column="0"/>
+    <TextBox Grid.Row="5" Grid.Column="1" Text="{Binding Brokerage, Mode=TwoWay}" />
 
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0" Grid.Row="9" Grid.Column="1">
+    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,12,0,0" Grid.Row="6" Grid.Column="1">
       <Button Content="Cancel" Click="Cancel_Click"/>
       <Button Content="OK" Click="Ok_Click"/>
     </StackPanel>

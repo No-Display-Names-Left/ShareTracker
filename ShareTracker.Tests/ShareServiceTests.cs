@@ -12,7 +12,8 @@ public class ShareServiceTests
     private Repository CreateRepo()
     {
         var cs = "Data Source=:memory:";
-        var repo = new Repository(cs, NullLogger<Repository>.Instance);
+        var logger = NullLogger<Repository>.Instance;
+        var repo = new Repository(cs, logger);
         repo.Initialize();
         return repo;
     }
@@ -21,7 +22,8 @@ public class ShareServiceTests
     public void BasicBuySellFifo_LotOrderingIsFIFO()
     {
         using var repo = CreateRepo();
-        var svc = new ShareService(repo, NullLogger<ShareService>.Instance);
+        var serviceLogger = NullLogger<ShareService>.Instance;
+        var svc = new ShareService(repo, serviceLogger);
 
         // BUY 100 BHP @ $40 on 2025-07-10
         svc.Buy("BHP", new DateTime(2025,7,10), 100, 40m);
@@ -49,7 +51,8 @@ public class ShareServiceTests
     public void PnlCalculations_BasicRealizedUnrealized()
     {
         using var repo = CreateRepo();
-        var svc = new ShareService(repo, NullLogger<ShareService>.Instance);
+        var serviceLogger = NullLogger<ShareService>.Instance;
+        var svc = new ShareService(repo, serviceLogger);
 
         // Buy 100 @ 10
         svc.Buy("ABC", new DateTime(2025,1,1), 100, 10m, 2m);
@@ -72,7 +75,8 @@ public class ShareServiceTests
     public void BasicBuySellFifo_AllocationsAndRemainingLot()
     {
         using var repo = CreateRepo();
-        var svc = new ShareService(repo, NullLogger<ShareService>.Instance);
+        var serviceLogger = NullLogger<ShareService>.Instance;
+        var svc = new ShareService(repo, serviceLogger);
 
         // BUY 100 BHP @ $40 on 2025-07-10
         svc.Buy("BHP", new DateTime(2025,7,10), 100, 40m);
@@ -99,7 +103,8 @@ public class ShareServiceTests
     public void OversellGuard_ThrowsOnInsufficientQuantity()
     {
         using var repo = CreateRepo();
-        var svc = new ShareService(repo, NullLogger<ShareService>.Instance);
+        var serviceLogger = NullLogger<ShareService>.Instance;
+        var svc = new ShareService(repo, serviceLogger);
 
         // BUY 30 BHP
         svc.Buy("BHP", DateTime.Today, 30, 10m);
@@ -112,7 +117,8 @@ public class ShareServiceTests
     public void CsvExportRange_ReturnsTradesWithinFiscalYear()
     {
         using var repo = CreateRepo();
-        var svc = new ShareService(repo, NullLogger<ShareService>.Instance);
+        var serviceLogger = NullLogger<ShareService>.Instance;
+        var svc = new ShareService(repo, serviceLogger);
 
         // trades across FY boundaries
         svc.Buy("BHP", new DateTime(2025,6,30), 10, 10m);
