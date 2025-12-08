@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Logging;
 
 namespace ShareTracker.Data;
 public record AssetDto(int Id, string Ticker, string? Name);
@@ -16,28 +17,44 @@ public class Repository : IDisposable
 {
     private readonly string _connectionString;
     private readonly SqliteConnection _conn;
+    private readonly ILogger<Repository> _logger;
     private SqliteTransaction? _transaction;
     private bool _disposed;
 
-    public Repository(string connectionString)
+    public Repository(string connectionString, ILogger<Repository> logger)
     {
         _connectionString = connectionString;
-        _conn = new SqliteConnection(_connectionString);
-        _conn.Open();
-
-        // Ensure foreign key constraints are enforced
-        using (var pragma = _conn.CreateCommand())
+        _logger = logger;
+        
+        try
         {
-            pragma.CommandText = "PRAGMA foreign_keys = ON;";
-            pragma.ExecuteNonQuery();
-        }
+            _logger.LogInformation("Opening database connection: {ConnectionString}", connectionString);
+            _conn = new SqliteConnection(_connectionString);
+            _conn.Open();
 
+            // Ensure foreign key constraints are enforced
+            using (var pragma = _conn.CreateCommand())
+            {
+                pragma.CommandText = "PRAGMA foreign_keys = ON;";
+                pragma.ExecuteNonQuery();
+            }
+            
+            _logger.LogInformation("Database connection opened successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to open database connection: {ConnectionString}", connectionString);
+            throw;
+        }
     }
 
     public List<LotDetailDto> GetLotDetailsByTicker(string ticker)
     {
+        _logger.LogDebug("Getting lot details for ticker: {Ticker}", ticker);
         var list = new List<LotDetailDto>();
-        using var cmd = _conn.CreateCommand();
+        try
+        {
+            using var cmd = _conn.CreateCommand();
         cmd.Transaction = _transaction;
         cmd.CommandText = @"SELECT l.id, l.acquireddate, l.qtyopen, l.qtyinitial, bt.priceaud, bt.brokerageaud
 FROM lot l
@@ -58,7 +75,14 @@ ORDER BY l.acquireddate ASC, l.id ASC;";
             decimal costPerShare = buyPrice + (qtyinitial > 0 ? buyBrokerage / qtyinitial : 0m);
             list.Add(new LotDetailDto(lotId, acquired, qtyopen, qtyinitial, buyPrice, buyBrokerage, costPerShare));
         }
+        _logger.LogDebug("Retrieved {Count} lot details for ticker: {Ticker}", list.Count, ticker);
         return list;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error getting lot details for ticker: {Ticker}", ticker);
+            throw;
+        }
     }
 
     public decimal GetRealizedPnlForTicker(string ticker)
@@ -208,7 +232,10 @@ ORDER BY a.ticker;
 
     public void Initialize()
     {
-        using var cmd = _conn.CreateCommand();
+        _logger.LogInformation("Initializing database schema");
+        try
+        {
+            using var cmd = _conn.CreateCommand();
         cmd.CommandText = @"
 CREATE TABLE IF NOT EXISTS asset (
     id INTEGER PRIMARY KEY,
@@ -247,11 +274,23 @@ CREATE TABLE IF NOT EXISTS allocation (
 
         cmd.Transaction = _transaction;
         cmd.ExecuteNonQuery();
+        _logger.LogInformation("Database schema initialized successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to initialize database schema");
+            throw;
+        }
     }
 
     public void BeginTransaction()
     {
-        if (_transaction != null) throw new InvalidOperationException("Transaction already in progress");
+        if (_transaction != null)
+        {
+            _logger.LogWarning("Attempted to begin transaction while one is already in progress");
+            throw new InvalidOperationException("Transaction already in progress");
+        }
+        _logger.LogDebug("Beginning database transaction");
         _transaction = _conn.BeginTransaction();
     }
 
@@ -259,9 +298,14 @@ CREATE TABLE IF NOT EXISTS allocation (
     {
         try
         {
+            _logger.LogDebug("Committing database transaction");
             _transaction?.Commit();
-            // log commit for diagnostics
-            try { File.AppendAllText("sharetracker_debug.log", DateTime.UtcNow + " COMMIT\n"); } catch { }
+            _logger.LogInformation("Database transaction committed successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to commit database transaction");
+            throw;
         }
         finally
         {
@@ -274,8 +318,14 @@ CREATE TABLE IF NOT EXISTS allocation (
     {
         try
         {
+            _logger.LogWarning("Rolling back database transaction");
             _transaction?.Rollback();
-            try { File.AppendAllText("sharetracker_debug.log", DateTime.UtcNow + " ROLLBACK\n"); } catch { }
+            _logger.LogInformation("Database transaction rolled back successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to rollback database transaction");
+            throw;
         }
         finally
         {
@@ -286,13 +336,23 @@ CREATE TABLE IF NOT EXISTS allocation (
 
     public int CreateAsset(string ticker, string? name)
     {
-        using var cmd = _conn.CreateCommand();
-        cmd.Transaction = _transaction;
-        cmd.CommandText = "INSERT INTO asset (ticker, name) VALUES ($ticker, $name); SELECT last_insert_rowid();";
-        cmd.Parameters.AddWithValue("$ticker", ticker);
-        cmd.Parameters.AddWithValue("$name", (object?)name ?? DBNull.Value);
-        var id = (long)cmd.ExecuteScalar()!;
-        return (int)id;
+        _logger.LogInformation("Creating asset: Ticker={Ticker}, Name={Name}", ticker, name);
+        try
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.Transaction = _transaction;
+            cmd.CommandText = "INSERT INTO asset (ticker, name) VALUES ($ticker, $name); SELECT last_insert_rowid();";
+            cmd.Parameters.AddWithValue("$ticker", ticker);
+            cmd.Parameters.AddWithValue("$name", (object?)name ?? DBNull.Value);
+            var id = (long)cmd.ExecuteScalar()!;
+            _logger.LogInformation("Asset created successfully: Id={AssetId}, Ticker={Ticker}", id, ticker);
+            return (int)id;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create asset: Ticker={Ticker}", ticker);
+            throw;
+        }
     }
 
     public int? GetAssetIdByTicker(string ticker)
@@ -320,18 +380,29 @@ CREATE TABLE IF NOT EXISTS allocation (
 
     public int CreateTrade(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud)
     {
-        using var cmd = _conn.CreateCommand();
-        cmd.Transaction = _transaction;
-        cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud) 
+        _logger.LogInformation("Creating trade: AssetId={AssetId}, Side={Side}, Date={TradeDate}, Qty={Quantity}, Price={Price}, Brokerage={Brokerage}", 
+            assetId, side, tradeDate, quantity, priceAud, brokerageAud);
+        try
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.Transaction = _transaction;
+            cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud) 
 VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud); SELECT last_insert_rowid();";
-        cmd.Parameters.AddWithValue("$assetid", assetId);
-        cmd.Parameters.AddWithValue("$side", side);
-        cmd.Parameters.AddWithValue("$tradedate", tradeDate.ToString("yyyy-MM-dd"));
-        cmd.Parameters.AddWithValue("$quantity", quantity);
-        cmd.Parameters.AddWithValue("$priceaud", priceAud);
-        cmd.Parameters.AddWithValue("$brokerageaud", brokerageAud);
-        var id = (long)cmd.ExecuteScalar()!;
-        return (int)id;
+            cmd.Parameters.AddWithValue("$assetid", assetId);
+            cmd.Parameters.AddWithValue("$side", side);
+            cmd.Parameters.AddWithValue("$tradedate", tradeDate.ToString("yyyy-MM-dd"));
+            cmd.Parameters.AddWithValue("$quantity", quantity);
+            cmd.Parameters.AddWithValue("$priceaud", priceAud);
+            cmd.Parameters.AddWithValue("$brokerageaud", brokerageAud);
+            var id = (long)cmd.ExecuteScalar()!;
+            _logger.LogInformation("Trade created successfully: TradeId={TradeId}, Side={Side}", id, side);
+            return (int)id;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create trade: AssetId={AssetId}, Side={Side}", assetId, side);
+            throw;
+        }
     }
 
     public int CreateLot(int assetId, int buyTxnId, DateTime acquiredDate, int qtyInitial)
@@ -377,19 +448,30 @@ VALUES ($assetid, $buytxnid, $acquireddate, $qtyopen, $qtyinitial); SELECT last_
 
     public int CreateAllocation(int sellTxnId, int lotId, int qtyUsed)
     {
-        using var cmd = _conn.CreateCommand();
-        cmd.Transaction = _transaction;
-        cmd.CommandText = "INSERT INTO allocation (selltxnid, lotid, qtyused) VALUES ($selltxnid, $lotid, $qtyused);";
-        cmd.Parameters.AddWithValue("$selltxnid", sellTxnId);
-        cmd.Parameters.AddWithValue("$lotid", lotId);
-        cmd.Parameters.AddWithValue("$qtyused", qtyUsed);
-        cmd.ExecuteNonQuery();
-        // fetch last row id via connection function
-        cmd.CommandText = "SELECT last_insert_rowid();";
-        cmd.Parameters.Clear();
-        var id = (long)cmd.ExecuteScalar()!;
-        try { File.AppendAllText("sharetracker_debug.log", DateTime.UtcNow + $" CREATE ALLOC {id} sell={sellTxnId} lot={lotId} qty={qtyUsed}\n"); } catch { }
-        return (int)id;
+        _logger.LogInformation("Creating allocation: SellTxnId={SellTxnId}, LotId={LotId}, QtyUsed={QtyUsed}", 
+            sellTxnId, lotId, qtyUsed);
+        try
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.Transaction = _transaction;
+            cmd.CommandText = "INSERT INTO allocation (selltxnid, lotid, qtyused) VALUES ($selltxnid, $lotid, $qtyused);";
+            cmd.Parameters.AddWithValue("$selltxnid", sellTxnId);
+            cmd.Parameters.AddWithValue("$lotid", lotId);
+            cmd.Parameters.AddWithValue("$qtyused", qtyUsed);
+            cmd.ExecuteNonQuery();
+            // fetch last row id via connection function
+            cmd.CommandText = "SELECT last_insert_rowid();";
+            cmd.Parameters.Clear();
+            var id = (long)cmd.ExecuteScalar()!;
+            _logger.LogInformation("Allocation created successfully: AllocationId={AllocationId}, SellTxnId={SellTxnId}, LotId={LotId}, QtyUsed={QtyUsed}", 
+                id, sellTxnId, lotId, qtyUsed);
+            return (int)id;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to create allocation: SellTxnId={SellTxnId}, LotId={LotId}", sellTxnId, lotId);
+            throw;
+        }
     }
 
     public int GetAvailableQuantity(int assetId)
@@ -461,8 +543,14 @@ WHERE t.tradedate >= $from AND t.tradedate <= $to ORDER BY t.tradedate ASC;";
         if (_disposed) return;
         try
         {
+            _logger.LogDebug("Disposing repository and closing database connection");
             _transaction?.Dispose();
             _conn?.Dispose();
+            _logger.LogInformation("Repository disposed successfully");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Error disposing repository");
         }
         finally
         {

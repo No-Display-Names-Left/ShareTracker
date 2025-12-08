@@ -4,11 +4,15 @@ using System.Linq;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Extensions.Logging;
+using Serilog;
 
 namespace ShareTracker.UI.ViewModels
 {
     public partial class MainWindowViewModel : ViewModelBase
     {
+        private readonly ILogger<MainWindowViewModel>? _logger;
+        
         public string Greeting { get; } = "Welcome to Avalonia!";
 
         public ObservableCollection<string> Sides { get; } = new() { "ALL", "BUY", "SELL" };
@@ -55,60 +59,95 @@ namespace ShareTracker.UI.ViewModels
         public MainWindowViewModel(ShareTracker.Logic.ShareService service)
         {
             _service = service;
+            var loggerFactory = new Serilog.Extensions.Logging.SerilogLoggerFactory(Log.Logger);
+            _logger = loggerFactory.CreateLogger<MainWindowViewModel>();
+            _logger.LogInformation("MainWindowViewModel initialized");
+            
             ApplyFilterCommand = new RelayCommand(ApplyFilter);
             AddTradeCommand = new RelayCommand(OnAddTrade);
             ImportCommand = new RelayCommand(OnImport);
             ExportCommand = new RelayCommand(OnExport);
             ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
-            LoadTradesFromService();
-            LoadPortfolio();
-            ApplyFilter();
+            
+            try
+            {
+                LoadTradesFromService();
+                LoadPortfolio();
+                ApplyFilter();
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error during MainWindowViewModel initialization");
+            }
         }
 
         private async void OnImport()
         {
+            _logger?.LogInformation("Import dialog opening");
             var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
             var dlg = new ShareTracker.UI.Views.ImportDialog(_service);
             var res = await dlg.ShowDialog<bool?>(top!);
             if (res == true)
             {
-                // reload from service
-                LoadTradesFromService();
-                LoadPortfolio();
-                ApplyFilter();
-                // If AllocationAuditWindow is open, refresh its rows so allocations from the import are visible
+                _logger?.LogInformation("Import completed, reloading data");
                 try
                 {
-                    var desktop = App.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
-                    if (desktop != null && _service != null)
+                    // reload from service
+                    LoadTradesFromService();
+                    LoadPortfolio();
+                    ApplyFilter();
+                    // If AllocationAuditWindow is open, refresh its rows so allocations from the import are visible
+                    try
                     {
-                        var rows = _service.GetAllocationsAudit();
-                        foreach (var w in desktop.Windows)
+                        var desktop = App.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
+                        if (desktop != null && _service != null)
                         {
-                            if (w is ShareTracker.UI.Views.AllocationAuditWindow aw)
+                            var rows = _service.GetAllocationsAudit();
+                            foreach (var w in desktop.Windows)
                             {
-                                aw.SetRows(rows);
+                                if (w is ShareTracker.UI.Views.AllocationAuditWindow aw)
+                                {
+                                    aw.SetRows(rows);
+                                }
                             }
                         }
                     }
+                    catch (Exception ex)
+                    {
+                        _logger?.LogWarning(ex, "Failed to refresh AllocationAuditWindow after import");
+                        // ignore any UI refresh errors
+                    }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // ignore any UI refresh errors
+                    _logger?.LogError(ex, "Error reloading data after import");
                 }
+            }
+            else
+            {
+                _logger?.LogInformation("Import cancelled by user");
             }
         }
 
         private async void OnShowAllocationAudit()
         {
-            // Show all allocations by default (pass a specific sell txn id only when explicitly needed)
-            // Previously we tried to infer a sellTxnId from the selection which can cause the window to show
-            // only allocations for that single sell. To inspect all allocations use no filter.
-            var rows = _service?.GetAllocationsAudit();
-            var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
-            var win = new ShareTracker.UI.Views.AllocationAuditWindow();
-            win.SetRows(rows ?? new System.Collections.Generic.List<ShareTracker.Data.AllocationAuditDto>());
-            await win.ShowDialog(top);
+            _logger?.LogInformation("Opening Allocation Audit window");
+            try
+            {
+                // Show all allocations by default (pass a specific sell txn id only when explicitly needed)
+                // Previously we tried to infer a sellTxnId from the selection which can cause the window to show
+                // only allocations for that single sell. To inspect all allocations use no filter.
+                var rows = _service?.GetAllocationsAudit();
+                var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
+                var win = new ShareTracker.UI.Views.AllocationAuditWindow();
+                win.SetRows(rows ?? new System.Collections.Generic.List<ShareTracker.Data.AllocationAuditDto>());
+                await win.ShowDialog(top);
+                _logger?.LogInformation("Allocation Audit window closed");
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error opening Allocation Audit window");
+            }
         }
 
         private void LoadSampleTrades()
@@ -121,10 +160,19 @@ namespace ShareTracker.UI.ViewModels
         private void LoadPortfolio()
         {
             if (_service == null) return;
-            Portfolio.Clear();
-            var rows = _service.GetPortfolioSummary();
-            foreach (var r in rows)
-                Portfolio.Add(r);
+            _logger?.LogDebug("Loading portfolio");
+            try
+            {
+                Portfolio.Clear();
+                var rows = _service.GetPortfolioSummary();
+                foreach (var r in rows)
+                    Portfolio.Add(r);
+                _logger?.LogDebug("Portfolio loaded: {Count} positions", Portfolio.Count);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error loading portfolio");
+            }
         }
 
     public void LoadPortfolioDetails(string ticker)
@@ -173,15 +221,23 @@ namespace ShareTracker.UI.ViewModels
         private void LoadTradesFromService()
         {
             if (_service == null) return;
-
-            // load an extended date range to include all trades
-            var from = new DateTime(1900, 1, 1);
-            var to = new DateTime(9999, 12, 31);
-            var items = _service.GetTradesWithTickerInRange(from, to);
-            Trades.Clear();
-            foreach (var (trade, ticker) in items)
+            _logger?.LogDebug("Loading trades from service");
+            try
             {
-                Trades.Add(new TradeViewModel(trade.Id, ticker, trade.Side, trade.TradeDate, trade.Quantity, trade.PriceAud, trade.BrokerageAud));
+                // load an extended date range to include all trades
+                var from = new DateTime(1900, 1, 1);
+                var to = new DateTime(9999, 12, 31);
+                var items = _service.GetTradesWithTickerInRange(from, to);
+                Trades.Clear();
+                foreach (var (trade, ticker) in items)
+                {
+                    Trades.Add(new TradeViewModel(trade.Id, ticker, trade.Side, trade.TradeDate, trade.Quantity, trade.PriceAud, trade.BrokerageAud));
+                }
+                _logger?.LogDebug("Trades loaded: {Count} trades", Trades.Count);
+            }
+            catch (Exception ex)
+            {
+                _logger?.LogError(ex, "Error loading trades from service");
             }
         }
 
@@ -224,22 +280,31 @@ namespace ShareTracker.UI.ViewModels
 
         private async void OnAddTrade()
         {
+            _logger?.LogInformation("Opening Add Trade dialog");
             var window = new ShareTracker.UI.Views.AddTradeWindow();
             var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
             var result = await window.ShowDialog<AddTradeResult?>(top);
             if (result is null)
+            {
+                _logger?.LogInformation("Add Trade cancelled by user");
                 return;
+            }
 
             try
             {
                 if (_service != null)
                 {
+                    _logger?.LogInformation("Adding trade: Ticker={Ticker}, Side={Side}, Quantity={Quantity}", 
+                        result.Ticker, result.Side, result.Quantity);
+                    
                     if (result.Side == "BUY") _service.Buy(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
                     else _service.Sell(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
 
                     LoadTradesFromService();
                     LoadPortfolio();
                     ApplyFilter();
+                    
+                    _logger?.LogInformation("Trade added successfully: Ticker={Ticker}, Side={Side}", result.Ticker, result.Side);
 
                     var info = new ShareTracker.UI.Views.InfoWindow("Trade added successfully.");
                     await info.ShowDialog(top);
@@ -247,6 +312,8 @@ namespace ShareTracker.UI.ViewModels
             }
             catch (System.Exception ex)
             {
+                _logger?.LogError(ex, "Error adding trade: Ticker={Ticker}, Side={Side}, Quantity={Quantity}", 
+                    result.Ticker, result.Side, result.Quantity);
                 var info = new ShareTracker.UI.Views.InfoWindow($"Error adding trade: {ex.Message}");
                 await info.ShowDialog(top);
             }
@@ -254,37 +321,55 @@ namespace ShareTracker.UI.ViewModels
 
         private async void OnExport()
         {
-            // choose which grid to export
-            if (SelectedTabIndex == 0)
+            _logger?.LogInformation("Exporting data: TabIndex={TabIndex}", SelectedTabIndex);
+            try
             {
-                var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
-                var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
-                var path = await sfd.ShowAsync(top);
-                if (string.IsNullOrEmpty(path)) return;
+                // choose which grid to export
+                if (SelectedTabIndex == 0)
+                {
+                    var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
+                    var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
+                    var path = await sfd.ShowAsync(top);
+                    if (string.IsNullOrEmpty(path))
+                    {
+                        _logger?.LogInformation("Export cancelled by user");
+                        return;
+                    }
 
-                using var sw = new System.IO.StreamWriter(path);
-                sw.WriteLine("Ticker,QtyOpen,AvgPrice");
-                foreach (var r in Portfolio)
-                    sw.WriteLine(string.Join(",", QuoteCsv(r.Ticker), r.QtyOpen.ToString(), r.AvgPrice.ToString()));
+                    using var sw = new System.IO.StreamWriter(path);
+                    sw.WriteLine("Ticker,QtyOpen,AvgPrice");
+                    foreach (var r in Portfolio)
+                        sw.WriteLine(string.Join(",", QuoteCsv(r.Ticker), r.QtyOpen.ToString(), r.AvgPrice.ToString()));
+                    _logger?.LogInformation("Portfolio exported successfully to {FilePath}", path);
+                }
+                else
+                {
+                    var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
+                    var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
+                    var path = await sfd.ShowAsync(top);
+                    if (string.IsNullOrEmpty(path))
+                    {
+                        _logger?.LogInformation("Export cancelled by user");
+                        return;
+                    }
+
+                    using var sw = new System.IO.StreamWriter(path);
+                    sw.WriteLine("Id,Ticker,Side,Date,Quantity,Price,Brokerage");
+                    foreach (var t in FilteredTrades)
+                        sw.WriteLine(string.Join(",",
+                            t.Id.ToString(),
+                            QuoteCsv(t.Ticker),
+                            t.Side,
+                            t.TradeDate.ToString("yyyy-MM-dd"),
+                            t.Quantity.ToString(),
+                            t.PriceAud.ToString(),
+                            t.BrokerageAud.ToString()));
+                    _logger?.LogInformation("Trades exported successfully to {FilePath}", path);
+                }
             }
-            else
+            catch (Exception ex)
             {
-                var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
-                var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
-                var path = await sfd.ShowAsync(top);
-                if (string.IsNullOrEmpty(path)) return;
-
-                using var sw = new System.IO.StreamWriter(path);
-                sw.WriteLine("Id,Ticker,Side,Date,Quantity,Price,Brokerage");
-                foreach (var t in FilteredTrades)
-                    sw.WriteLine(string.Join(",",
-                        t.Id.ToString(),
-                        QuoteCsv(t.Ticker),
-                        t.Side,
-                        t.TradeDate.ToString("yyyy-MM-dd"),
-                        t.Quantity.ToString(),
-                        t.PriceAud.ToString(),
-                        t.BrokerageAud.ToString()));
+                _logger?.LogError(ex, "Error exporting data");
             }
         }
 
