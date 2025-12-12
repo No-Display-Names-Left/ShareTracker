@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using System;
 using System.Linq;
 using Avalonia.Markup.Xaml;
@@ -28,7 +29,7 @@ public partial class AllocationAuditWindow : Window
         InitializeComponent();
     }
 
-    private void ExportFiscalPnl_Click(object? sender, RoutedEventArgs e)
+    private async void ExportFiscalPnl_Click(object? sender, RoutedEventArgs e)
     {
         // export summary grid data for selected fiscal year
         var combo = this.FindControl<ComboBox>("FiscalYearCombo");
@@ -58,19 +59,23 @@ public partial class AllocationAuditWindow : Window
             var filtered = rows.Where(r => fyStart == null || (r.SellDate >= fyStart && r.SellDate <= fyEnd)).ToList();
             var groups = filtered.GroupBy(r => r.Ticker).Select(g => new TickerSummary(g.Key, g.Sum(x => x.RealizedPnl), g.Sum(x => x.HoldingDays > 365 ? x.RealizedPnl * 0.5m : x.RealizedPnl))).ToList();
 
-            // prompt save
-            var sfd = new SaveFileDialog { DefaultExtension = "csv", Filters = { new FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
+            // prompt save using IStorageProvider
             var top = desktop?.MainWindow;
-            var pathTask = sfd.ShowAsync(top!);
-            pathTask.ContinueWith(t =>
+            if (top == null) return;
+            
+            var options = new FilePickerSaveOptions
             {
-                var path = t.Result;
-                if (string.IsNullOrEmpty(path)) return;
-                using var sw = new System.IO.StreamWriter(path);
-                sw.WriteLine("Ticker,Gross,PostDiscount");
-                foreach (var g in groups)
-                    sw.WriteLine(string.Join(",", g.Ticker, g.Gross.ToString("F2"), g.Post.ToString("F2")));
-            });
+                DefaultExtension = "csv",
+                FileTypeChoices = new[] { new FilePickerFileType("CSV") { Patterns = new[] { "*.csv" } } }
+            };
+            var file = await top.StorageProvider.SaveFilePickerAsync(options);
+            if (file == null) return;
+            
+            await using var stream = await file.OpenWriteAsync();
+            await using var sw = new System.IO.StreamWriter(stream);
+            await sw.WriteLineAsync("Ticker,Gross,PostDiscount");
+            foreach (var g in groups)
+                await sw.WriteLineAsync(string.Join(",", g.Ticker, g.Gross.ToString("F2"), g.Post.ToString("F2")));
         }
         catch
         {
@@ -186,18 +191,27 @@ public partial class AllocationAuditWindow : Window
 
     private async void Export_Click(object? sender, RoutedEventArgs e)
     {
-        var sfd = new SaveFileDialog { DefaultExtension = "csv", Filters = { new FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
         var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
-        var path = await sfd.ShowAsync(top!);
-        if (string.IsNullOrEmpty(path)) return;
+        if (top == null) return;
+        
+        var options = new FilePickerSaveOptions
+        {
+            DefaultExtension = "csv",
+            FileTypeChoices = new[] { new FilePickerFileType("CSV") { Patterns = new[] { "*.csv" } } }
+        };
+        var file = await top.StorageProvider.SaveFilePickerAsync(options);
+        if (file == null) return;
+        
         var rows = (AuditGrid.ItemsSource as System.Collections.IEnumerable)?.Cast<AllocationAuditDto>().ToList();
-        using var sw = new System.IO.StreamWriter(path);
-        sw.WriteLine("AllocationId,SellTxnId,LotId,QtyUsed,Ticker,BuyDate,SellDate,BuyPrice,SellPrice,CostPerShare,SellBrokerageAllocated,RealizedPnl,HoldingDays,CreatedAt");
+        
+        await using var stream = await file.OpenWriteAsync();
+        await using var sw = new System.IO.StreamWriter(stream);
+        await sw.WriteLineAsync("AllocationId,SellTxnId,LotId,QtyUsed,Ticker,BuyDate,SellDate,BuyPrice,SellPrice,CostPerShare,SellBrokerageAllocated,RealizedPnl,HoldingDays,CreatedAt");
         if (rows != null)
         {
             foreach (var r in rows)
             {
-                sw.WriteLine(string.Join(",",
+                await sw.WriteLineAsync(string.Join(",",
                     r.AllocationId,
                     r.SellTxnId,
                     r.LotId,

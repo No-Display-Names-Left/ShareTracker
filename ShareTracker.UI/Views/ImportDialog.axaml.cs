@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,8 +13,7 @@ namespace ShareTracker.UI.Views;
 
 public partial class ImportDialog : Window
 {
-    private List<ShareTracker.Logic.ImportResult>? _lastResults;
-    private List<TradeViewModel> _preview = new();
+    private readonly List<TradeViewModel> _preview = new();
     private ShareTracker.Logic.ShareService? _service;
     public System.Collections.ObjectModel.ObservableCollection<ShareTracker.UI.ViewModels.ImportRowViewModel> Rows { get; } = new();
 
@@ -37,12 +37,20 @@ public partial class ImportDialog : Window
 
     private async void SelectCsv_Click(object? sender, RoutedEventArgs e)
     {
-        var dlg = new OpenFileDialog { AllowMultiple = false, Filters = { new FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
         var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
-        var res = await dlg.ShowAsync(top!);
-        if (res == null || res.Length == 0) return;
-        var path = res[0];
-        this.FindControl<TextBlock>("SelectedPath").Text = path;
+        if (top == null) return;
+        
+        var storageProvider = top.StorageProvider;
+        var options = new FilePickerOpenOptions
+        {
+            AllowMultiple = false,
+            FileTypeFilter = new[] { new FilePickerFileType("CSV") { Patterns = new[] { "*.csv" } } }
+        };
+        var res = await storageProvider.OpenFilePickerAsync(options);
+        if (res == null || res.Count == 0) return;
+        
+        var path = res[0].Path.LocalPath;
+        this.FindControl<TextBlock>("SelectedPath")!.Text = path;
 
         // Try to auto-detect the format based on file name or let user choose
         IBrokerImporter importer = DetectImporter(path);
@@ -113,14 +121,14 @@ public partial class ImportDialog : Window
                 return new { Vm = r, Parsed = p };
             })
             .Where(x => x.Parsed.HasValue) // skip rows with invalid dates
-            .OrderBy(x => x.Parsed.Value)
+            .OrderBy(x => x.Parsed!.Value)
             .ThenBy(x => x.Vm.Row)
             .ToList();
 
         foreach (var item in rowsToPersist)
         {
             var r = item.Vm;
-            var dt = item.Parsed!.Value;
+            var dt = item.Parsed.GetValueOrDefault();
             var side = r.Side.ToUpperInvariant();
             if (side == "BUY") svc.Buy(r.Ticker, dt, r.Quantity, r.Price, 0m);
             else svc.Sell(r.Ticker, dt, r.Quantity, r.Price, 0m);

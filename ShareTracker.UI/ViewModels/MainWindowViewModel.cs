@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows.Input;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -145,7 +146,9 @@ namespace ShareTracker.UI.ViewModels
             // Previously we tried to infer a sellTxnId from the selection which can cause the window to show
             // only allocations for that single sell. To inspect all allocations use no filter.
             var rows = _service?.GetAllocationsAudit();
-            var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
+            var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
+            if (top == null) return;
+            
             var win = new ShareTracker.UI.Views.AllocationAuditWindow();
             win.SetRows(rows ?? new System.Collections.Generic.List<ShareTracker.Data.AllocationAuditDto>());
             await win.ShowDialog(top);
@@ -296,40 +299,44 @@ namespace ShareTracker.UI.ViewModels
         // For now we just log or could expose a Details collection; left as example
     }
 
-    public void ExportAllocationsAuditCsv(string? ticker = null)
+    public async void ExportAllocationsAuditCsv(string? ticker = null)
     {
         if (_service == null) return;
         var rows = _service.GetAllocationsAudit(ticker);
-        var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
-        var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
-        var pathTask = sfd.ShowAsync(top);
-        pathTask.ContinueWith(t =>
+        var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
+        if (top == null) return;
+        
+        var options = new FilePickerSaveOptions
         {
-            var path = t.Result;
-            if (string.IsNullOrEmpty(path)) return;
-            using var sw = new System.IO.StreamWriter(path);
-            sw.WriteLine("AllocationId,SellTxnId,LotId,QtyUsed,Ticker,BuyDate,SellDate,BuyPrice,SellPrice,BuyBrokerage,SellBrokerage,CostPerShare,SellBrokerageAllocated,RealizedPnl,HoldingDays,CreatedAt");
-            foreach (var r in rows)
-            {
-                sw.WriteLine(string.Join(",",
-                    r.AllocationId,
-                    r.SellTxnId,
-                    r.LotId,
-                    r.QtyUsed,
-                    QuoteCsv(r.Ticker),
-                    r.BuyDate.ToString("yyyy-MM-dd"),
-                    r.SellDate.ToString("yyyy-MM-dd"),
-                    r.BuyPrice,
-                    r.SellPrice,
-                    r.BuyBrokerage,
-                    r.SellBrokerage,
-                    r.CostPerShare,
-                    r.SellBrokerageAllocated,
-                    r.RealizedPnl,
-                    r.HoldingDays,
-                    r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
-            }
-        });
+            DefaultExtension = "csv",
+            FileTypeChoices = new[] { new FilePickerFileType("CSV") { Patterns = new[] { "*.csv" } } }
+        };
+        var file = await top.StorageProvider.SaveFilePickerAsync(options);
+        if (file == null) return;
+        
+        await using var stream = await file.OpenWriteAsync();
+        await using var sw = new System.IO.StreamWriter(stream);
+        await sw.WriteLineAsync("AllocationId,SellTxnId,LotId,QtyUsed,Ticker,BuyDate,SellDate,BuyPrice,SellPrice,BuyBrokerage,SellBrokerage,CostPerShare,SellBrokerageAllocated,RealizedPnl,HoldingDays,CreatedAt");
+        foreach (var r in rows)
+        {
+            await sw.WriteLineAsync(string.Join(",",
+                r.AllocationId,
+                r.SellTxnId,
+                r.LotId,
+                r.QtyUsed,
+                QuoteCsv(r.Ticker),
+                r.BuyDate.ToString("yyyy-MM-dd"),
+                r.SellDate.ToString("yyyy-MM-dd"),
+                r.BuyPrice,
+                r.SellPrice,
+                r.BuyBrokerage,
+                r.SellBrokerage,
+                r.CostPerShare,
+                r.SellBrokerageAllocated,
+                r.RealizedPnl,
+                r.HoldingDays,
+                r.CreatedAt.ToString("yyyy-MM-dd HH:mm:ss")));
+        }
     }
 
         private void LoadTradesFromService()
@@ -391,7 +398,9 @@ namespace ShareTracker.UI.ViewModels
         private async void OnAddTrade()
         {
             var window = new ShareTracker.UI.Views.AddTradeWindow();
-            var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
+            var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
+            if (top == null) return;
+            
             var result = await window.ShowDialog<AddTradeResult?>(top);
             if (result is null)
                 return;
@@ -538,30 +547,32 @@ namespace ShareTracker.UI.ViewModels
 
         private async void OnExport()
         {
+            var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
+            if (top == null) return;
+            
+            var options = new FilePickerSaveOptions
+            {
+                DefaultExtension = "csv",
+                FileTypeChoices = new[] { new FilePickerFileType("CSV") { Patterns = new[] { "*.csv" } } }
+            };
+            var file = await top.StorageProvider.SaveFilePickerAsync(options);
+            if (file == null) return;
+            
+            await using var stream = await file.OpenWriteAsync();
+            await using var sw = new System.IO.StreamWriter(stream);
+            
             // choose which grid to export
             if (SelectedTabIndex == 0)
             {
-                var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
-                var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
-                var path = await sfd.ShowAsync(top);
-                if (string.IsNullOrEmpty(path)) return;
-
-                using var sw = new System.IO.StreamWriter(path);
-                sw.WriteLine("Ticker,QtyOpen,AvgPrice");
+                await sw.WriteLineAsync("Ticker,QtyOpen,AvgPrice");
                 foreach (var r in Portfolio)
-                    sw.WriteLine(string.Join(",", QuoteCsv(r.Ticker), r.QtyOpen.ToString(), r.AvgPrice.ToString()));
+                    await sw.WriteLineAsync(string.Join(",", QuoteCsv(r.Ticker), r.QtyOpen.ToString(), r.AvgPrice.ToString()));
             }
             else
             {
-                var sfd = new Avalonia.Controls.SaveFileDialog { DefaultExtension = "csv", Filters = { new Avalonia.Controls.FileDialogFilter { Name = "CSV", Extensions = { "csv" } } } };
-                var top = App.Current.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null!;
-                var path = await sfd.ShowAsync(top);
-                if (string.IsNullOrEmpty(path)) return;
-
-                using var sw = new System.IO.StreamWriter(path);
-                sw.WriteLine("Id,Ticker,Side,Date,Quantity,Price,Brokerage");
+                await sw.WriteLineAsync("Id,Ticker,Side,Date,Quantity,Price,Brokerage");
                 foreach (var t in FilteredTrades)
-                    sw.WriteLine(string.Join(",",
+                    await sw.WriteLineAsync(string.Join(",",
                         t.Id.ToString(),
                         QuoteCsv(t.Ticker),
                         t.Side,
