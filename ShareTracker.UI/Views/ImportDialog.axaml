@@ -18,7 +18,7 @@ Background="{StaticResource AppBackgroundBrush}">
         <TextBlock Text="Import CSV File" FontSize="16" FontWeight="SemiBold" 
                    Foreground="{StaticResource PrimaryNavyBrush}"/>
         <StackPanel Orientation="Horizontal" Spacing="12">
-          <Button Content="?? Select CSV..." Click="SelectCsv_Click" Classes="primary"/>
+          <Button Content="Select CSV..." Click="SelectCsv_Click" Classes="primary"/>
           <TextBlock Name="SelectedPath" VerticalAlignment="Center" TextWrapping="Wrap" 
                      Foreground="{StaticResource TextSecondaryBrush}" Width="500"/>
         </StackPanel>

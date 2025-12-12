@@ -29,7 +29,7 @@ Background="{StaticResource AppBackgroundBrush}">
   <!-- Tabbed Content -->
   <Border Grid.Row="1" Classes="card" Padding="0" Margin="0,0,0,12">
   <TabControl Padding="0">
-      <TabItem Header="?? Allocation Details">
+      <TabItem Header="Allocation Details">
         <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" 
                   GridLinesVisibility="Horizontal" BorderThickness="0"
                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -87,7 +87,7 @@ Background="{StaticResource AppBackgroundBrush}">
         </DataGrid>
       </TabItem>
 
-      <TabItem Header="?? Summary by Ticker">
+      <TabItem Header="Summary by Ticker">
         <DataGrid x:Name="SummaryGrid" AutoGenerateColumns="False" IsReadOnly="True" 
                   GridLinesVisibility="Horizontal" BorderThickness="0"
                   HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
@@ -115,8 +115,8 @@ Background="{StaticResource AppBackgroundBrush}">
 
     <!-- Button Panel -->
     <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
-      <Button Content="?? Export Allocations CSV" Click="Export_Click" Classes="secondary"/>
-      <Button Content="?? Export FY Summary" Click="ExportFiscalPnl_Click" Classes="secondary"/>
+      <Button Content="Export Allocations CSV" Click="Export_Click" Classes="secondary"/>
+      <Button Content="Export FY Summary" Click="ExportFiscalPnl_Click" Classes="secondary"/>
       <Button Content="Close" Click="Close_Click" Classes="primary" MinWidth="100"/>
     </StackPanel>
   </Grid>

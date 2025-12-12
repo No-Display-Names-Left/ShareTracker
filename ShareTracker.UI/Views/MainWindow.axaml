@@ -137,7 +137,7 @@ Background="{StaticResource AppBackgroundBrush}">
                 <TextBlock Text="Period:" VerticalAlignment="Center" Margin="8,0,4,0" Foreground="{StaticResource TextSecondaryBrush}"/>
                 <ComboBox Width="140" SelectedItem="{Binding SelectedPeriod}" ItemsSource="{Binding FiscalYears}"/>
                 <Border Width="1" Background="{StaticResource BorderBrush}" Margin="6,4" />
-                <TextBox Width="240" Watermark="?? Search trades..." />
+                <TextBox Width="240" Watermark="Search trades..." />
             </StackPanel>
             </Border>
 
@@ -154,7 +154,7 @@ Background="{StaticResource AppBackgroundBrush}">
             <!-- Main Content Area -->
             <Border Margin="12" Classes="card">
             <TabControl SelectedIndex="{Binding SelectedTabIndex}" Padding="0">
-            <TabItem Header="?? Portfolio">
+            <TabItem Header="Portfolio">
                 <Grid Margin="12">
                     <DataGrid ItemsSource="{Binding Portfolio}" AutoGenerateColumns="False" IsReadOnly="True"
                               GridLinesVisibility="Horizontal" BorderThickness="0">
@@ -178,7 +178,7 @@ Background="{StaticResource AppBackgroundBrush}">
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="?? Trades">
+            <TabItem Header="Trades">
                 <Grid RowDefinitions="*,Auto" Margin="12">
                     <DataGrid Grid.Row="0" ItemsSource="{Binding FilteredTrades}" AutoGenerateColumns="False" IsReadOnly="True"
                               GridLinesVisibility="Horizontal" BorderThickness="0">
@@ -231,7 +231,7 @@ Background="{StaticResource AppBackgroundBrush}">
                                Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,0"/>
                 </Grid>
             </TabItem>
-            <TabItem Header="?? Allocation Audit">
+            <TabItem Header="Allocation Audit">
                 <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -296,7 +296,7 @@ Background="{StaticResource AppBackgroundBrush}">
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="?? P&amp;L Summary">
+            <TabItem Header="P&amp;L Summary">
                 <Grid Margin="12">
                     <DataGrid ItemsSource="{Binding AllocationSummary}" AutoGenerateColumns="False" IsReadOnly="True" 
                               GridLinesVisibility="Horizontal" BorderThickness="0">

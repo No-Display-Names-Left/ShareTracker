@@ -21,8 +21,8 @@
             <StackPanel Orientation="Horizontal" Spacing="16">
                 <TextBlock x:Name="LogPathText" Text="Log file: " VerticalAlignment="Center" 
                            Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
-                <Button x:Name="RefreshButton" Content="? Refresh" Click="Refresh_Click" Classes="secondary"/>
-                <Button x:Name="OpenFolderButton" Content="?? Open Folder" Click="OpenFolder_Click" Classes="secondary"/>
+                <Button x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" Classes="secondary"/>
+                <Button x:Name="OpenFolderButton" Content="Open Folder" Click="OpenFolder_Click" Classes="secondary"/>
             </StackPanel>
         </Border>
 
