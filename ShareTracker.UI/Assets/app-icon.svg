@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- Background circle -->
+  <circle cx="32" cy="32" r="30" fill="#1E88E5"/>
+  
+  <!-- Chart bars representing portfolio growth -->
+  <rect x="12" y="38" width="8" height="16" rx="1" fill="#FFFFFF"/>
+  <rect x="24" y="28" width="8" height="26" rx="1" fill="#FFFFFF"/>
+  <rect x="36" y="18" width="8" height="36" rx="1" fill="#FFFFFF"/>
+  
+  <!-- Upward trend arrow -->
+  <path d="M48 14 L56 14 L56 22 M55 15 L44 26" stroke="#4CAF50" stroke-width="3" stroke-linecap="round" fill="none"/>
+</svg>

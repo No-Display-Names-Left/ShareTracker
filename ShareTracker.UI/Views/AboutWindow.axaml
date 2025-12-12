@@ -1,0 +1,57 @@
+<Window xmlns="https://github.com/avaloniaui"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+x:Class="ShareTracker.UI.Views.AboutWindow"
+Title="About ASX Portfolio Manager"
+Icon="/Assets/avalonia-logo.ico"
+Width="500" Height="400"
+        CanResize="False"
+        WindowStartupLocation="CenterOwner">
+    
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header with Icon and App Name -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="16" Margin="0,0,0,20">
+            <Image Source="/Assets/avalonia-logo.ico" Width="64" Height="64"/>
+            <StackPanel VerticalAlignment="Center" Spacing="4">
+                <TextBlock Text="ASX Portfolio Manager" FontSize="24" FontWeight="Bold"/>
+                <TextBlock x:Name="VersionText" Text="Version 1.0.0" FontSize="14" Foreground="#666"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Description -->
+        <TextBlock Grid.Row="1" 
+                   Text="A portfolio management application for tracking ASX trades, calculating capital gains, and managing your investment portfolio."
+                   TextWrapping="Wrap"
+                   Margin="0,0,0,16"
+                   Foreground="#444"/>
+
+        <!-- Dependencies Section -->
+        <Border Grid.Row="2" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4" Padding="12">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="*"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Text="Installed Components" FontWeight="SemiBold" FontSize="14" Margin="0,0,0,12"/>
+
+                <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                    <StackPanel x:Name="ComponentsList" Spacing="8">
+                        <!-- Components will be added dynamically -->
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
+        </Border>
+
+        <!-- Footer with OK button -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="OK" Width="80" Click="Ok_Click" IsDefault="True"/>
+        </StackPanel>
+    </Grid>
+</Window>
