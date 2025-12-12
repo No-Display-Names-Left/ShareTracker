@@ -7,7 +7,7 @@ mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
 x:Class="ShareTracker.UI.Views.MainWindow"
 x:Name="MainWin"
 Icon="/Assets/avalonia-logo.ico"
-Title="ShareTracker.UI">
+Title="ASX Portfolio Manager">
 
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
@@ -19,69 +19,122 @@ Title="ShareTracker.UI">
         <DockPanel LastChildFill="True">
             <Menu DockPanel.Dock="Top">
                 <MenuItem Header="_File">
-                    <MenuItem Header="E_xit" Click="OnExitMenu" />
+                    <MenuItem Header="E_xit" Click="OnExitMenu">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_Edit">
-                    <MenuItem Header="? Undo" Command="{Binding UndoCommand}" />
-                    <MenuItem Header="? Redo" Command="{Binding RedoCommand}" />
+                    <MenuItem Header="_Undo" Command="{Binding UndoCommand}" InputGesture="Ctrl+Z">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M12.5 8c-2.65 0-5.05 1.04-6.83 2.73L2.5 7.5v9h9l-3.19-3.19C9.55 12.13 10.98 11.5 12.5 11.5c2.96 0 5.48 1.98 6.25 4.69l2.37-.78C19.99 11.79 16.54 8 12.5 8z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="_Redo" Command="{Binding RedoCommand}" InputGesture="Ctrl+Y">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M18.4 10.6C16.55 9 14.15 8 11.5 8c-4.04 0-7.49 2.79-8.62 6.41l2.37.78C6.02 12.48 8.54 10.5 11.5 10.5c2.02 0 3.85.81 5.19 2.13L13.5 15.5h9v-9l-4.1 4.1z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <Separator/>
-                    <MenuItem Header="_Add Trade..." Command="{Binding AddTradeCommand}" />
+                    <MenuItem Header="_Add Trade..." Command="{Binding AddTradeCommand}" InputGesture="Ctrl+N">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <Separator/>
-                    <MenuItem Header="_Preferences..." />
+                    <MenuItem Header="_Preferences...">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M19.14 12.94c.04-.31.06-.63.06-.94 0-.31-.02-.63-.06-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.04.31-.06.63-.06.94s.02.63.06.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_Data">
-                    <MenuItem Header="_Import CSV..." Command="{Binding ImportCommand}" />
-                    <MenuItem Header="_Export CSV..." Command="{Binding ExportCommand}" />
-                    <Separator/>
-                    <MenuItem Header="_Refresh" />
+                    <MenuItem Header="_Import CSV..." Command="{Binding ImportCommand}">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="_Export CSV..." Command="{Binding ExportCommand}">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_View">
-                    <MenuItem Header="Portfolio" />
-                    <MenuItem Header="Trades" />
+                    <MenuItem Header="_Portfolio">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zM9 17H7v-7h2v7zm4 0h-2V7h2v10zm4 0h-2v-4h2v4z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="_Trades">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M4 10.5c-.83 0-1.5.67-1.5 1.5s.67 1.5 1.5 1.5 1.5-.67 1.5-1.5-.67-1.5-1.5-1.5zm0-6c-.83 0-1.5.67-1.5 1.5S3.17 7.5 4 7.5 5.5 6.83 5.5 6 4.83 4.5 4 4.5zm0 12c-.83 0-1.5.68-1.5 1.5s.68 1.5 1.5 1.5 1.5-.68 1.5-1.5-.67-1.5-1.5-1.5zM7 19h14v-2H7v2zm0-6h14v-2H7v2zm0-8v2h14V5H7z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                     <Separator/>
-                    <MenuItem Header="?? Toolbar" />
-                    <MenuItem Header="?? Status Bar" />
+                    <MenuItem Header="_Toolbar" Command="{Binding ToggleToolbarCommand}">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" Width="16" Height="16" 
+                                      IsVisible="{Binding IsToolbarVisible}"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="_Status Bar" Command="{Binding ToggleStatusBarCommand}">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z" Width="16" Height="16"
+                                      IsVisible="{Binding IsStatusBarVisible}"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
                 <MenuItem Header="_Help">
-                    <MenuItem Header="Documentation" />
-                    <MenuItem Header="About ShareTracker..." />
+                    <MenuItem Header="_Documentation" Click="OnDocumentationMenu">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M14 2H6c-1.1 0-1.99.9-1.99 2L4 20c0 1.1.89 2 1.99 2H18c1.1 0 2-.9 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <MenuItem Header="_Show Log..." Click="OnShowLogMenu">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
+                    <Separator/>
+                    <MenuItem Header="_About ASX Portfolio Manager..." Click="OnAboutMenu">
+                        <MenuItem.Icon>
+                            <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" Width="16" Height="16"/>
+                        </MenuItem.Icon>
+                    </MenuItem>
                 </MenuItem>
             </Menu>
 
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="4" Spacing="8">
-                <Button Command="{Binding AddTradeCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Path Width="14" Height="14" Stretch="Uniform" Fill="Black" Data="M7 0 H9 V7 H16 V9 H9 V16 H7 V9 H0 V7 H7 Z" />
-                        <TextBlock Text="Add"/>
-                    </StackPanel>
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="4" Spacing="4"
+                        IsVisible="{Binding IsToolbarVisible}">
+                <Button Command="{Binding AddTradeCommand}" ToolTip.Tip="Add Trade (Ctrl+N)" Padding="6">
+                    <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" Width="18" Height="18"/>
                 </Button>
-                <Border Width="1" Background="#888" Margin="4,0" />
-                <Button Content="Import" Command="{Binding ImportCommand}" />
-                <Button Content="Export" Command="{Binding ExportCommand}" />
-                <Border Width="1" Background="#888" Margin="4,0" />
-                <Button Command="{Binding UndoCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Path Width="14" Height="14" Stretch="Uniform" Fill="Black" Data="M12 2 L6 8 L12 14 L12 10 L20 10 L20 6 L12 6 Z" />
-                        <TextBlock Text="Undo"/>
-                    </StackPanel>
+                <Border Width="1" Background="#888" Margin="4,2" />
+                <Button Command="{Binding ImportCommand}" ToolTip.Tip="Import CSV" Padding="6">
+                    <PathIcon Data="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" Width="18" Height="18"/>
                 </Button>
-                <Button Command="{Binding RedoCommand}">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <Path Width="14" Height="14" Stretch="Uniform" Fill="Black" Data="M8 2 L14 8 L8 14 L8 10 L0 10 L0 6 L8 6 Z" />
-                        <TextBlock Text="Redo"/>
-                    </StackPanel>
+                <Button Command="{Binding ExportCommand}" ToolTip.Tip="Export CSV" Padding="6">
+                    <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" Width="18" Height="18"/>
                 </Button>
-                <Border Width="1" Background="#888" Margin="4,0" />
-                <Button Content="Refresh" />
-                <Border Width="1" Background="#888" Margin="4,0" />
-                <TextBlock Text="Period:" VerticalAlignment="Center"/>
+                <Border Width="1" Background="#888" Margin="4,2" />
+                <Button Command="{Binding UndoCommand}" ToolTip.Tip="Undo (Ctrl+Z)" Padding="6">
+                    <PathIcon Data="M12.5 8c-2.65 0-5.05 1.04-6.83 2.73L2.5 7.5v9h9l-3.19-3.19C9.55 12.13 10.98 11.5 12.5 11.5c2.96 0 5.48 1.98 6.25 4.69l2.37-.78C19.99 11.79 16.54 8 12.5 8z" Width="18" Height="18"/>
+                </Button>
+                <Button Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y)" Padding="6">
+                    <PathIcon Data="M18.4 10.6C16.55 9 14.15 8 11.5 8c-4.04 0-7.49 2.79-8.62 6.41l2.37.78C6.02 12.48 8.54 10.5 11.5 10.5c2.02 0 3.85.81 5.19 2.13L13.5 15.5h9v-9l-4.1 4.1z" Width="18" Height="18"/>
+                </Button>
+                <Border Width="1" Background="#888" Margin="4,2" />
+                <TextBlock Text="Period:" VerticalAlignment="Center" Margin="4,0"/>
                 <ComboBox Width="140" SelectedItem="{Binding SelectedPeriod}" ItemsSource="{Binding FiscalYears}"/>
-                <Border Width="1" Background="#888" Margin="4,0" />
+                <Border Width="1" Background="#888" Margin="4,2" />
                 <TextBox Width="220" Watermark="Search..." />
             </StackPanel>
 
             <!-- Status Bar -->
-            <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDD" BorderThickness="1,1,0,0" Padding="6">
+            <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDD" BorderThickness="1,1,0,0" Padding="6"
+                    IsVisible="{Binding IsStatusBarVisible}">
                 <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
             </Border>
 
