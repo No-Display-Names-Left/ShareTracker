@@ -36,8 +36,23 @@ namespace ShareTracker.UI.ViewModels
         public ICommand ImportCommand { get; }
         public ICommand ExportCommand { get; }
         public ICommand ShowAllocationAuditCommand { get; }
+        public IRelayCommand UndoCommand { get; }
+        public IRelayCommand RedoCommand { get; }
 
         private readonly ShareTracker.Logic.ShareService? _service;
+
+        // Undo/redo stacks supporting persistent (service) and in-memory operations
+        private readonly System.Collections.Generic.Stack<UndoEntry> _undoStack = new();
+        private readonly System.Collections.Generic.Stack<UndoEntry> _redoStack = new();
+
+        // In-memory-only manager for UI back/forward operations
+        private readonly Services.UndoRedoManager<UndoEntry> _inMemoryManager = new Services.UndoRedoManager<UndoEntry>();
+
+        // Status message for status bar
+        [ObservableProperty]
+        private string statusMessage = "Ready";
+
+        private record UndoEntry(bool IsPersistent, int TradeId, AddTradeResult? Data, TradeViewModel? TvModel);
 
         // parameterless ctor for designer/sample
         public MainWindowViewModel()
@@ -47,6 +62,10 @@ namespace ShareTracker.UI.ViewModels
             ImportCommand = new RelayCommand(OnImport);
             ExportCommand = new RelayCommand(OnExport);
             ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
+            UndoCommand = new RelayCommand(OnUndo, CanUndo);
+            RedoCommand = new RelayCommand(OnRedo, CanRedo);
+            // monitor in-memory manager state to update command enabled state
+            _inMemoryManager.StateChanged += () => { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); };
             LoadSampleTrades();
             ApplyFilter();
         }
@@ -60,6 +79,10 @@ namespace ShareTracker.UI.ViewModels
             ImportCommand = new RelayCommand(OnImport);
             ExportCommand = new RelayCommand(OnExport);
             ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
+            UndoCommand = new RelayCommand(OnUndo, CanUndo);
+            RedoCommand = new RelayCommand(OnRedo, CanRedo);
+            // monitor in-memory manager state to update command enabled state
+            _inMemoryManager.StateChanged += () => { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); };
             LoadTradesFromService();
             LoadPortfolio();
             ApplyFilter();
@@ -202,7 +225,9 @@ namespace ShareTracker.UI.ViewModels
                 items = items.Where(t => t.TradeDate.Date <= tt);
             }
 
-            foreach (var it in items)
+            // Show most recent trades first
+            var ordered = items.OrderByDescending(t => t.TradeDate).ThenByDescending(t => t.Id);
+            foreach (var it in ordered)
                 FilteredTrades.Add(it);
         }
 
@@ -229,20 +254,40 @@ namespace ShareTracker.UI.ViewModels
             var result = await window.ShowDialog<AddTradeResult?>(top);
             if (result is null)
                 return;
-
             try
             {
                 if (_service != null)
                 {
-                    if (result.Side == "BUY") _service.Buy(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
-                    else _service.Sell(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
+                    int createdId;
+                    if (result.Side == "BUY") createdId = _service.Buy(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
+                    else createdId = _service.Sell(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
 
                     LoadTradesFromService();
                     LoadPortfolio();
                     ApplyFilter();
 
-                    var info = new ShareTracker.UI.Views.InfoWindow("Trade added successfully.");
-                    await info.ShowDialog(top);
+                    // push persistent undo entry
+                    _undoStack.Push(new UndoEntry(true, createdId, result, null));
+                    _redoStack.Clear();
+                    UndoCommand.NotifyCanExecuteChanged();
+                    RedoCommand.NotifyCanExecuteChanged();
+
+                    StatusMessage = "Trade added successfully.";
+                }
+                else
+                {
+                    // In-memory mode (designer/sample) - add trade locally and support undo/redo
+                    var nextId = Trades.Any() ? Trades.Max(t => t.Id) + 1 : 1;
+                    var tvm = new TradeViewModel(nextId, result.Ticker, result.Side, result.Date, result.Quantity, result.Price, result.Brokerage);
+                    Trades.Add(tvm);
+                    ApplyFilter();
+                    var entry = new UndoEntry(false, tvm.Id, null, tvm);
+                    _undoStack.Push(entry);
+                    _inMemoryManager.Push(entry);
+                    UndoCommand.NotifyCanExecuteChanged();
+                    RedoCommand.NotifyCanExecuteChanged();
+
+                    StatusMessage = "Trade added (in-memory). Use Undo to revert.";
                 }
             }
             catch (System.Exception ex)
@@ -250,6 +295,101 @@ namespace ShareTracker.UI.ViewModels
                 var info = new ShareTracker.UI.Views.InfoWindow($"Error adding trade: {ex.Message}");
                 await info.ShowDialog(top);
             }
+        }
+
+        private bool CanUndo() => _undoStack.Count > 0 || _inMemoryManager.CanUndo;
+
+        private void OnUndo()
+        {
+            if (!CanUndo()) return;
+            var entry = _undoStack.Pop();
+            if (entry.IsPersistent && _service != null)
+            {
+                try
+                {
+                    _service.DeleteTrade(entry.TradeId);
+                    LoadTradesFromService();
+                    LoadPortfolio();
+                    ApplyFilter();
+                    _redoStack.Push(entry);
+                    StatusMessage = "Undo completed (trade removed).";
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"Undo failed: {ex.Message}";
+                    // push back to undo stack to avoid loss
+                    _undoStack.Push(entry);
+                }
+            }
+            else if (!entry.IsPersistent && entry.TvModel != null)
+            {
+                // remove in-memory trade
+                Trades.Remove(entry.TvModel);
+                FilteredTrades.Remove(entry.TvModel);
+                _redoStack.Push(entry);
+                StatusMessage = "Undo completed (in-memory trade removed).";
+            }
+            else if (_inMemoryManager.CanUndo)
+            {
+                var imEntry = _inMemoryManager.Undo();
+                if (imEntry != null && imEntry.TvModel != null)
+                {
+                    Trades.Remove(imEntry.TvModel);
+                    FilteredTrades.Remove(imEntry.TvModel);
+                    _redoStack.Push(imEntry);
+                    StatusMessage = "Undo completed (in-memory trade removed).";
+                }
+            }
+
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
+        }
+
+        private bool CanRedo() => _redoStack.Count > 0 || _inMemoryManager.CanRedo;
+
+        private void OnRedo()
+        {
+            if (!CanRedo()) return;
+            var entry = _redoStack.Pop();
+            if (entry.IsPersistent && entry.Data != null && _service != null)
+            {
+                try
+                {
+                    var r = entry.Data;
+                    int createdId = r.Side == "BUY" ? _service.Buy(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage) : _service.Sell(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage);
+                    LoadTradesFromService();
+                    LoadPortfolio();
+                    ApplyFilter();
+                    _undoStack.Push(new UndoEntry(true, createdId, entry.Data, null));
+                    StatusMessage = "Redo completed (trade re-created).";
+                }
+                catch (Exception ex)
+                {
+                    StatusMessage = $"Redo failed: {ex.Message}";
+                    _redoStack.Push(entry);
+                }
+            }
+            else if (!entry.IsPersistent && entry.TvModel != null)
+            {
+                Trades.Add(entry.TvModel);
+                ApplyFilter();
+                _undoStack.Push(entry);
+                StatusMessage = "Redo completed (in-memory trade restored).";
+            }
+            else if (_inMemoryManager.CanRedo)
+            {
+                var imEntry = _inMemoryManager.Redo();
+                if (imEntry != null && imEntry.TvModel != null)
+                {
+                    Trades.Add(imEntry.TvModel);
+                    ApplyFilter();
+                    _undoStack.Push(imEntry);
+                    StatusMessage = "Redo completed (in-memory trade restored).";
+                }
+            }
+
+            UndoCommand.NotifyCanExecuteChanged();
+            RedoCommand.NotifyCanExecuteChanged();
         }
 
         private async void OnExport()

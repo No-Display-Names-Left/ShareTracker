@@ -1,4 +1,5 @@
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 
 namespace ShareTracker.UI.Views
 {
@@ -7,6 +8,11 @@ namespace ShareTracker.UI.Views
         public MainWindow()
         {
             InitializeComponent();
+        }
+
+        private void OnExitMenu(object? sender, RoutedEventArgs e)
+        {
+            Close();
         }
     }
 }

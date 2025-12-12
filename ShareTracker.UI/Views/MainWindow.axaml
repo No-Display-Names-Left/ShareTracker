@@ -17,11 +17,70 @@
 
     <Grid Margin="8">
         <DockPanel LastChildFill="True">
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" HorizontalAlignment="Right" Spacing="8">
-                <Button Content="Add" Command="{Binding AddTradeCommand}"/>
-                <Button Content="Import" Command="{Binding ImportCommand}"/>
-                <Button Content="Export" Command="{Binding ExportCommand}"/>
+            <Menu DockPanel.Dock="Top">
+                <MenuItem Header="_File">
+                    <MenuItem Header="E_xit" Click="OnExitMenu" />
+                </MenuItem>
+                <MenuItem Header="_Edit">
+                    <MenuItem Header="? Undo" Command="{Binding UndoCommand}" />
+                    <MenuItem Header="? Redo" Command="{Binding RedoCommand}" />
+                    <Separator/>
+                    <MenuItem Header="_Add Trade..." Command="{Binding AddTradeCommand}" />
+                    <Separator/>
+                    <MenuItem Header="_Preferences..." />
+                </MenuItem>
+                <MenuItem Header="_Data">
+                    <MenuItem Header="_Import CSV..." Command="{Binding ImportCommand}" />
+                    <MenuItem Header="_Export CSV..." Command="{Binding ExportCommand}" />
+                    <Separator/>
+                    <MenuItem Header="_Refresh" />
+                </MenuItem>
+                <MenuItem Header="_View">
+                    <MenuItem Header="Portfolio" />
+                    <MenuItem Header="Trades" />
+                    <Separator/>
+                    <MenuItem Header="?? Toolbar" />
+                    <MenuItem Header="?? Status Bar" />
+                </MenuItem>
+                <MenuItem Header="_Help">
+                    <MenuItem Header="Documentation" />
+                    <MenuItem Header="About ShareTracker..." />
+                </MenuItem>
+            </Menu>
+
+            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="4" Spacing="8">
+                <Button Command="{Binding AddTradeCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="14" Height="14" Stretch="Uniform" Fill="Black" Data="M7 0 H9 V7 H16 V9 H9 V16 H7 V9 H0 V7 H7 Z" />
+                        <TextBlock Text="Add"/>
+                    </StackPanel>
+                </Button>
+                <Border Width="1" Background="#888" Margin="4,0" />
+                <Button Content="Import" Command="{Binding ImportCommand}" />
+                <Button Content="Export" Command="{Binding ExportCommand}" />
+                <Border Width="1" Background="#888" Margin="4,0" />
+                <Button Command="{Binding UndoCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="14" Height="14" Stretch="Uniform" Fill="Black" Data="M12 2 L6 8 L12 14 L12 10 L20 10 L20 6 L12 6 Z" />
+                        <TextBlock Text="Undo"/>
+                    </StackPanel>
+                </Button>
+                <Button Command="{Binding RedoCommand}">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <Path Width="14" Height="14" Stretch="Uniform" Fill="Black" Data="M8 2 L14 8 L8 14 L8 10 L0 10 L0 6 L8 6 Z" />
+                        <TextBlock Text="Redo"/>
+                    </StackPanel>
+                </Button>
+                <Border Width="1" Background="#888" Margin="4,0" />
+                <Button Content="Refresh" />
+                <Border Width="1" Background="#888" Margin="4,0" />
+                <TextBox Width="220" Watermark="Search..." />
             </StackPanel>
+
+            <!-- Status Bar -->
+            <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDD" BorderThickness="1,1,0,0" Padding="6">
+                <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
+            </Border>
 
             <TabControl SelectedIndex="{Binding SelectedTabIndex}">
             <TabItem Header="Portfolio">
@@ -65,24 +124,24 @@
                     <DataGrid Grid.Row="2" ItemsSource="{Binding FilteredTrades}" AutoGenerateColumns="False" IsReadOnly="True">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60"/>
-                            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="100"/>
-                            <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="80"/>
-                            <DataGridTextColumn Header="Date" Binding="{Binding TradeDate}" Width="120"/>
-                            <DataGridTemplateColumn Header="Quantity" Width="90">
+                            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="100"/>
+                            <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="Auto" MinWidth="70"/>
+                            <DataGridTextColumn Header="Date" Binding="{Binding TradeDate}" Width="Auto" MinWidth="120"/>
+                            <DataGridTemplateColumn Header="Quantity" Width="*" MinWidth="90">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding Quantity}" TextAlignment="Right" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Price" Width="90">
+                            <DataGridTemplateColumn Header="Price" Width="*" MinWidth="100">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding PriceAud, StringFormat='{}{0:F2}'}" TextAlignment="Right" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Brokerage" Width="90">
+                            <DataGridTemplateColumn Header="Brokerage" Width="*" MinWidth="100">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding BrokerageAud, StringFormat='{}{0:F2}'}" TextAlignment="Right" />

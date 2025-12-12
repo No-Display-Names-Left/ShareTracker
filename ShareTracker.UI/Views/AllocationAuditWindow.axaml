@@ -22,54 +22,54 @@
         <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Alloc ID" Binding="{Binding AllocationId}" Width="70"/>
-            <DataGridTextColumn Header="Sell Txn" Binding="{Binding SellTxnId}" Width="75"/>
-            <DataGridTextColumn Header="Lot ID" Binding="{Binding LotId}" Width="65"/>
-            <DataGridTemplateColumn Header="Qty" Width="70">
+            <DataGridTextColumn Header="Sell Txn" Binding="{Binding SellTxnId}" Width="Auto" MinWidth="70"/>
+            <DataGridTextColumn Header="Lot ID" Binding="{Binding LotId}" Width="Auto" MinWidth="60"/>
+            <DataGridTemplateColumn Header="Qty" Width="Auto" MinWidth="80">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding QtyUsed}" TextAlignment="Right" Margin="0,0,8,0" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="80"/>
-            <DataGridTextColumn Header="Buy Date" Binding="{Binding BuyDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="100"/>
-            <DataGridTextColumn Header="Sell Date" Binding="{Binding SellDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="100"/>
-            <DataGridTemplateColumn Header="Buy Price" Width="95">
+            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="100"/>
+            <DataGridTextColumn Header="Buy Date" Binding="{Binding BuyDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="Auto" MinWidth="100"/>
+            <DataGridTextColumn Header="Sell Date" Binding="{Binding SellDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="Auto" MinWidth="100"/>
+            <DataGridTemplateColumn Header="Buy Price" Width="Auto" MinWidth="100">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding BuyPrice, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="Sell Price" Width="95">
+            <DataGridTemplateColumn Header="Sell Price" Width="Auto" MinWidth="100">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding SellPrice, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="Cost/Share" Width="95">
+            <DataGridTemplateColumn Header="Cost/Share" Width="Auto" MinWidth="100">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding CostPerShare, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="Sell Brokerage" Width="110">
+            <DataGridTemplateColumn Header="Sell Brokerage" Width="Auto" MinWidth="110">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding SellBrokerageAllocated, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="Realized P&amp;L" Width="110">
+            <DataGridTemplateColumn Header="Realized P&amp;L" Width="Auto" MinWidth="110">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding RealizedPnl, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,8,0" FontWeight="SemiBold" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTextColumn Header="Hold Days" Binding="{Binding HoldingDays}" Width="85"/>
+            <DataGridTextColumn Header="Hold Days" Binding="{Binding HoldingDays}" Width="Auto" MinWidth="85"/>
           </DataGrid.Columns>
         </DataGrid>
       </TabItem>
@@ -77,15 +77,15 @@
       <TabItem Header="Summary by Ticker">
         <DataGrid x:Name="SummaryGrid" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
           <DataGrid.Columns>
-            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="200" FontWeight="SemiBold" />
-            <DataGridTemplateColumn Header="Gross P&amp;L" Width="250">
+            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="120" FontWeight="SemiBold" />
+            <DataGridTemplateColumn Header="Gross P&amp;L" Width="*" MinWidth="150">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Gross, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,12,0" FontSize="14" />
                 </DataTemplate>
               </DataGridTemplateColumn.CellTemplate>
             </DataGridTemplateColumn>
-            <DataGridTemplateColumn Header="Post-Discount P&amp;L (CGT 50%)" Width="300">
+            <DataGridTemplateColumn Header="Post-Discount P&amp;L (CGT 50%)" Width="*" MinWidth="200">
               <DataGridTemplateColumn.CellTemplate>
                 <DataTemplate>
                   <TextBlock Text="{Binding Post, StringFormat='{}{0:N2}'}" TextAlignment="Right" Margin="0,0,12,0" FontSize="14" FontWeight="SemiBold" />

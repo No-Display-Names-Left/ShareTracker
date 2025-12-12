@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml;
 
 namespace ShareTracker.UI.Views;
 
@@ -21,5 +22,5 @@ public partial class InfoWindow : Window
         Close();
     }
 
-    private void InitializeComponent() { }
+    private void InitializeComponent() => AvaloniaXamlLoader.Load(this);
 }
