@@ -1,13 +1,13 @@
 <Window xmlns="https://github.com/avaloniaui"
-        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:vm="using:ShareTracker.UI.ViewModels"
-        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
-        x:Class="ShareTracker.UI.Views.MainWindow"
-        
-        Icon="/Assets/avalonia-logo.ico"
-        Title="ShareTracker.UI">
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+xmlns:vm="using:ShareTracker.UI.ViewModels"
+xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+x:Class="ShareTracker.UI.Views.MainWindow"
+x:Name="MainWin"
+Icon="/Assets/avalonia-logo.ico"
+Title="ShareTracker.UI">
 
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
@@ -110,18 +110,29 @@
                 </Grid>
             </TabItem>
             <TabItem Header="Trades">
-                <Grid RowDefinitions="Auto,*,Auto" Margin="8">
-                    <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="Filter:" VerticalAlignment="Center"/>
-                        <ComboBox Width="120" SelectedItem="{Binding SelectedSide}" ItemsSource="{Binding Sides}"/>
-                    </StackPanel>
-
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding FilteredTrades}" AutoGenerateColumns="False" IsReadOnly="True">
+                <Grid RowDefinitions="*,Auto" Margin="8">
+                    <DataGrid Grid.Row="0" ItemsSource="{Binding FilteredTrades}" AutoGenerateColumns="False" IsReadOnly="True">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60"/>
                             <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="100"/>
-                            <DataGridTextColumn Header="Side" Binding="{Binding Side}" Width="Auto" MinWidth="70"/>
-                            <DataGridTextColumn Header="Date" Binding="{Binding TradeDate}" Width="Auto" MinWidth="120"/>
+                            <DataGridTemplateColumn Width="Auto" MinWidth="140">
+                                <DataGridTemplateColumn.HeaderTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="4">
+                                            <TextBlock Text="Trade" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                                            <ComboBox Width="80" 
+                                                      SelectedItem="{Binding #MainWin.DataContext.SelectedSide}" 
+                                                      ItemsSource="{Binding #MainWin.DataContext.Sides}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.HeaderTemplate>
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding Side}" VerticalAlignment="Center" Margin="4,0" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Date" Binding="{Binding TradeDate, StringFormat='{}{0:yyyy-MM-dd}'}" Width="Auto" MinWidth="100"/>
                             <DataGridTemplateColumn Header="Quantity" Width="*" MinWidth="90">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -146,7 +157,7 @@
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock Grid.Row="2" Text="Ready" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Row="1" Text="Ready" HorizontalAlignment="Left"/>
                 </Grid>
             </TabItem>
             <TabItem Header="Allocation Audit">
