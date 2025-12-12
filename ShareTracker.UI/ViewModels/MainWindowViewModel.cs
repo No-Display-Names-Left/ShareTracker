@@ -28,6 +28,18 @@ namespace ShareTracker.UI.ViewModels
 
     public ObservableCollection<ShareTracker.Data.PortfolioRow> Portfolio { get; } = new();
 
+    public ObservableCollection<ShareTracker.Data.AllocationAuditDto> Allocations { get; } = new();
+
+    public ObservableCollection<TickerSummary> AllocationSummary { get; } = new();
+
+    [ObservableProperty]
+    private decimal allocationTotalPnl;
+
+    public ObservableCollection<string> FiscalYears { get; } = new();
+
+    [ObservableProperty]
+    private string selectedPeriod = "All";
+
     [ObservableProperty]
     private int selectedTabIndex = 0; // 0 = Portfolio
 
@@ -66,7 +78,9 @@ namespace ShareTracker.UI.ViewModels
             RedoCommand = new RelayCommand(OnRedo, CanRedo);
             // monitor in-memory manager state to update command enabled state
             _inMemoryManager.StateChanged += () => { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); };
+            PopulateFiscalYears();
             LoadSampleTrades();
+            LoadSampleAllocations();
             ApplyFilter();
         }
 
@@ -85,6 +99,8 @@ namespace ShareTracker.UI.ViewModels
             _inMemoryManager.StateChanged += () => { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); };
             LoadTradesFromService();
             LoadPortfolio();
+            PopulateFiscalYears();
+            LoadAllocations();
             ApplyFilter();
         }
 
@@ -98,6 +114,7 @@ namespace ShareTracker.UI.ViewModels
                 // reload from service
                 LoadTradesFromService();
                 LoadPortfolio();
+                LoadAllocations();
                 ApplyFilter();
                 // If AllocationAuditWindow is open, refresh its rows so allocations from the import are visible
                 try
@@ -148,6 +165,128 @@ namespace ShareTracker.UI.ViewModels
             var rows = _service.GetPortfolioSummary();
             foreach (var r in rows)
                 Portfolio.Add(r);
+        }
+
+        private void LoadAllocations()
+        {
+            if (_service == null) return;
+            var allRows = _service.GetAllocationsAudit();
+            
+            // Apply date filter based on SellDate
+            var filtered = allRows.AsEnumerable();
+            if (FromDate != null)
+            {
+                var f = FromDate.Value.Date;
+                filtered = filtered.Where(r => r.SellDate.Date >= f);
+            }
+            if (ToDate != null)
+            {
+                var t = ToDate.Value.Date;
+                filtered = filtered.Where(r => r.SellDate.Date <= t);
+            }
+            
+            var rowsToShow = filtered.ToList();
+            
+            Allocations.Clear();
+            foreach (var r in rowsToShow)
+                Allocations.Add(r);
+            
+            AllocationTotalPnl = rowsToShow.Sum(r => r.RealizedPnl);
+            
+            // Build summary by ticker
+            AllocationSummary.Clear();
+            var groups = rowsToShow
+                .GroupBy(r => r.Ticker)
+                .Select(g => new TickerSummary(
+                    g.Key,
+                    g.Sum(x => x.RealizedPnl),
+                    g.Sum(x => x.HoldingDays > 365 ? x.RealizedPnl * 0.5m : x.RealizedPnl)))
+                .OrderBy(s => s.Ticker);
+            foreach (var s in groups)
+                AllocationSummary.Add(s);
+        }
+
+        private void LoadSampleAllocations()
+        {
+            // Sample data for designer mode
+            Allocations.Clear();
+            AllocationSummary.Clear();
+            AllocationTotalPnl = 0m;
+        }
+
+        private void PopulateFiscalYears()
+        {
+            FiscalYears.Clear();
+            FiscalYears.Add("All");
+            
+            if (_service != null)
+            {
+                var allRows = _service.GetAllocationsAudit();
+                var years = new System.Collections.Generic.SortedSet<string>();
+                foreach (var r in allRows)
+                {
+                    var sell = r.SellDate;
+                    // Australian fiscal year: July 1 to June 30
+                    var fyStart = (sell.Month >= 7) ? sell.Year : sell.Year - 1;
+                    var label = $"FY {fyStart}-{(fyStart + 1) % 100:D2}";
+                    years.Add(label);
+                }
+                foreach (var y in years.Reverse())
+                    FiscalYears.Add(y);
+            }
+            
+            FiscalYears.Add("Custom...");
+            SelectedPeriod = "All";
+        }
+
+        partial void OnSelectedPeriodChanged(string value)
+        {
+            if (value == "All")
+            {
+                FromDate = null;
+                ToDate = null;
+            }
+            else if (value == "Custom...")
+            {
+                ShowCustomDateRangeDialog();
+            }
+            else if (value.StartsWith("FY "))
+            {
+                // Parse FY YYYY-YY format
+                var parts = value.Substring(3).Split('-');
+                if (parts.Length >= 1 && int.TryParse(parts[0], out var startYear))
+                {
+                    FromDate = new DateTimeOffset(new DateTime(startYear, 7, 1));
+                    ToDate = new DateTimeOffset(new DateTime(startYear + 1, 6, 30));
+                }
+            }
+        }
+
+        private async void ShowCustomDateRangeDialog()
+        {
+            var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
+            if (top == null) return;
+            
+            var dlg = new ShareTracker.UI.Views.DateRangeDialog(FromDate, ToDate);
+            var result = await dlg.ShowDialog<bool?>(top);
+            
+            if (result == true)
+            {
+                FromDate = dlg.FromDate;
+                ToDate = dlg.ToDate;
+                // Update status to show the custom range
+                if (FromDate != null || ToDate != null)
+                {
+                    var fromStr = FromDate?.ToString("yyyy-MM-dd") ?? "...";
+                    var toStr = ToDate?.ToString("yyyy-MM-dd") ?? "...";
+                    StatusMessage = $"Showing: {fromStr} to {toStr}";
+                }
+            }
+            else
+            {
+                // User cancelled, revert to All
+                SelectedPeriod = "All";
+            }
         }
 
     public void LoadPortfolioDetails(string ticker)
@@ -240,11 +379,13 @@ namespace ShareTracker.UI.ViewModels
         partial void OnFromDateChanged(DateTimeOffset? value)
         {
             ApplyFilter();
+            LoadAllocations();
         }
 
         partial void OnToDateChanged(DateTimeOffset? value)
         {
             ApplyFilter();
+            LoadAllocations();
         }
 
         private async void OnAddTrade()
@@ -264,6 +405,7 @@ namespace ShareTracker.UI.ViewModels
 
                     LoadTradesFromService();
                     LoadPortfolio();
+                    LoadAllocations();
                     ApplyFilter();
 
                     // push persistent undo entry
@@ -310,6 +452,7 @@ namespace ShareTracker.UI.ViewModels
                     _service.DeleteTrade(entry.TradeId);
                     LoadTradesFromService();
                     LoadPortfolio();
+                    LoadAllocations();
                     ApplyFilter();
                     _redoStack.Push(entry);
                     StatusMessage = "Undo completed (trade removed).";
@@ -359,6 +502,7 @@ namespace ShareTracker.UI.ViewModels
                     int createdId = r.Side == "BUY" ? _service.Buy(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage) : _service.Sell(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage);
                     LoadTradesFromService();
                     LoadPortfolio();
+                    LoadAllocations();
                     ApplyFilter();
                     _undoStack.Push(new UndoEntry(true, createdId, entry.Data, null));
                     StatusMessage = "Redo completed (trade re-created).";
@@ -438,4 +582,18 @@ namespace ShareTracker.UI.ViewModels
     }
 
     public sealed record TradeViewModel(int Id, string Ticker, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud);
+
+    public class TickerSummary
+    {
+        public string Ticker { get; set; }
+        public decimal Gross { get; set; }
+        public decimal Post { get; set; }
+
+        public TickerSummary(string ticker, decimal gross, decimal post)
+        {
+            Ticker = ticker;
+            Gross = gross;
+            Post = post;
+        }
+    }
 }

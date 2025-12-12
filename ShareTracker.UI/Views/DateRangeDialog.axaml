@@ -1,0 +1,34 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="ShareTracker.UI.Views.DateRangeDialog"
+        Title="Select Date Range"
+        Width="420" Height="220"
+        WindowStartupLocation="CenterOwner"
+        CanResize="False">
+    <Grid Margin="20">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="60"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+
+        <TextBlock Grid.Row="0" Grid.Column="0" Text="From:" VerticalAlignment="Center" Margin="0,0,12,12"/>
+        <DatePicker Grid.Row="0" Grid.Column="1" x:Name="FromDatePicker" Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="280"/>
+
+        <TextBlock Grid.Row="1" Grid.Column="0" Text="To:" VerticalAlignment="Center" Margin="0,0,12,12"/>
+        <DatePicker Grid.Row="1" Grid.Column="1" x:Name="ToDatePicker" Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="280"/>
+
+        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="ErrorText" Foreground="Red" TextWrapping="Wrap" Margin="0,4,0,0"/>
+
+        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
+            <Button Content="OK" Width="80" Click="OnOk"/>
+            <Button Content="Cancel" Width="80" Click="OnCancel"/>
+        </StackPanel>
+    </Grid>
+</Window>
