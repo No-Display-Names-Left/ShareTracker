@@ -33,4 +33,8 @@
     <ProjectReference Include="..\ShareTracker.Logic\ShareTracker.Logic.csproj" />
     <ProjectReference Include="..\ShareTracker.Data\ShareTracker.Data.csproj" />
   </ItemGroup>
+
+  <ItemGroup>
+    <None Include="..\docs\**" CopyToOutputDirectory="PreserveNewest" LinkBase="docs" />
+  </ItemGroup>
 </Project>

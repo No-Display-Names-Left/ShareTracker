@@ -44,11 +44,20 @@ namespace ShareTracker.UI.ViewModels
     [ObservableProperty]
     private int selectedTabIndex = 0; // 0 = Portfolio
 
+        // View visibility toggles
+        [ObservableProperty]
+        private bool isToolbarVisible = true;
+
+        [ObservableProperty]
+        private bool isStatusBarVisible = true;
+
         public ICommand ApplyFilterCommand { get; }
         public ICommand AddTradeCommand { get; }
         public ICommand ImportCommand { get; }
         public ICommand ExportCommand { get; }
         public ICommand ShowAllocationAuditCommand { get; }
+        public ICommand ToggleToolbarCommand { get; }
+        public ICommand ToggleStatusBarCommand { get; }
         public IRelayCommand UndoCommand { get; }
         public IRelayCommand RedoCommand { get; }
 
@@ -75,6 +84,8 @@ namespace ShareTracker.UI.ViewModels
             ImportCommand = new RelayCommand(OnImport);
             ExportCommand = new RelayCommand(OnExport);
             ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
+            ToggleToolbarCommand = new RelayCommand(() => IsToolbarVisible = !IsToolbarVisible);
+            ToggleStatusBarCommand = new RelayCommand(() => IsStatusBarVisible = !IsStatusBarVisible);
             UndoCommand = new RelayCommand(OnUndo, CanUndo);
             RedoCommand = new RelayCommand(OnRedo, CanRedo);
             // monitor in-memory manager state to update command enabled state
@@ -94,6 +105,8 @@ namespace ShareTracker.UI.ViewModels
             ImportCommand = new RelayCommand(OnImport);
             ExportCommand = new RelayCommand(OnExport);
             ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
+            ToggleToolbarCommand = new RelayCommand(() => IsToolbarVisible = !IsToolbarVisible);
+            ToggleStatusBarCommand = new RelayCommand(() => IsStatusBarVisible = !IsStatusBarVisible);
             UndoCommand = new RelayCommand(OnUndo, CanUndo);
             RedoCommand = new RelayCommand(OnRedo, CanRedo);
             // monitor in-memory manager state to update command enabled state

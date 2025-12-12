@@ -1,4 +1,9 @@
-<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" x:Class="ShareTracker.UI.Views.InfoWindow" Title="Info" Width="320" Height="160">
+<Window xmlns="https://github.com/avaloniaui"
+xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+x:Class="ShareTracker.UI.Views.InfoWindow"
+Title="Info"
+Icon="/Assets/avalonia-logo.ico"
+Width="320" Height="160">
   <StackPanel Margin="12" Spacing="8">
     <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
     <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
