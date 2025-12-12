@@ -119,4 +119,9 @@ public class ShareService
         return _repository.GetAllocationsForSellTxn(sellTxnId);
     }
 
+    public void DeleteTrade(int tradeId)
+    {
+        _repository.DeleteTradeAndRevertAllocations(tradeId);
+    }
+
 }

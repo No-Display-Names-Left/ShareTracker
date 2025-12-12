@@ -38,7 +38,6 @@ public class Repository : IDisposable
                 pragma.CommandText = "PRAGMA foreign_keys = ON;";
                 pragma.ExecuteNonQuery();
             }
-            
             _logger.LogInformation("Database connection opened successfully");
         }
         catch (Exception ex)
@@ -555,6 +554,101 @@ WHERE t.tradedate >= $from AND t.tradedate <= $to ORDER BY t.tradedate ASC;";
         finally
         {
             _disposed = true;
+        }
+    }
+
+    // Delete a trade and revert any allocations/lots created by it.
+    public void DeleteTradeAndRevertAllocations(int tradeId)
+    {
+        // Ensure we have a transaction before executing any commands so command.Transaction is assigned
+        var mustCommit = false;
+        if (_transaction == null)
+        {
+            _transaction = _conn.BeginTransaction();
+            mustCommit = true;
+        }
+
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        try
+        {
+            // Determine side of trade
+            cmd.CommandText = "SELECT side FROM trade WHERE id = $id LIMIT 1;";
+            cmd.Parameters.AddWithValue("$id", tradeId);
+            var sideObj = cmd.ExecuteScalar();
+            if (sideObj == null)
+            {
+                if (mustCommit)
+                {
+                    _transaction?.Commit();
+                    _transaction?.Dispose();
+                    _transaction = null;
+                }
+                return; // nothing to do
+            }
+            var side = sideObj.ToString();
+
+            if (string.Equals(side, "SELL", StringComparison.OrdinalIgnoreCase))
+            {
+                // For sell trades: find allocations, restore lot qtyopen, delete allocations
+                cmd.Parameters.Clear();
+                cmd.CommandText = "SELECT lotid, qtyused FROM allocation WHERE selltxnid = $id;";
+                cmd.Parameters.AddWithValue("$id", tradeId);
+                using var rdr = cmd.ExecuteReader();
+                var allocations = new System.Collections.Generic.List<(int lotId, int qty)>();
+                while (rdr.Read())
+                {
+                    allocations.Add((rdr.GetInt32(0), rdr.GetInt32(1)));
+                }
+                rdr.Close();
+
+                foreach (var a in allocations)
+                {
+                    // restore lot qtyopen
+                    cmd.Parameters.Clear();
+                    cmd.CommandText = "UPDATE lot SET qtyopen = qtyopen + $qty WHERE id = $id;";
+                    cmd.Parameters.AddWithValue("$qty", a.qty);
+                    cmd.Parameters.AddWithValue("$id", a.lotId);
+                    cmd.ExecuteNonQuery();
+                }
+
+                // delete allocations
+                cmd.Parameters.Clear();
+                cmd.CommandText = "DELETE FROM allocation WHERE selltxnid = $id;";
+                cmd.Parameters.AddWithValue("$id", tradeId);
+                cmd.ExecuteNonQuery();
+            }
+            else if (string.Equals(side, "BUY", StringComparison.OrdinalIgnoreCase))
+            {
+                // For buy trades: delete lot(s) created by this buy trade (assumes one lot per buy)
+                cmd.Parameters.Clear();
+                cmd.CommandText = "DELETE FROM lot WHERE buytxnid = $id;";
+                cmd.Parameters.AddWithValue("$id", tradeId);
+                cmd.ExecuteNonQuery();
+            }
+
+            // Finally delete the trade row
+            cmd.Parameters.Clear();
+            cmd.CommandText = "DELETE FROM trade WHERE id = $id;";
+            cmd.Parameters.AddWithValue("$id", tradeId);
+            cmd.ExecuteNonQuery();
+
+            if (mustCommit)
+            {
+                _transaction?.Commit();
+                _transaction?.Dispose();
+                _transaction = null;
+            }
+        }
+        catch
+        {
+            if (_transaction != null)
+            {
+                _transaction.Rollback();
+                _transaction.Dispose();
+                _transaction = null;
+            }
+            throw;
         }
     }
 }
