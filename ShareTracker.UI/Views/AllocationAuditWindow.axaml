@@ -3,8 +3,9 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 x:Class="ShareTracker.UI.Views.AllocationAuditWindow"
 Title="Allocation Audit"
 Icon="/Assets/avalonia-logo.ico"
-Width="1200" Height="700">
-<Grid Margin="12">
+Width="1200" Height="700"
+Background="{StaticResource AppBackgroundBrush}">
+<Grid Margin="16">
   <Grid.RowDefinitions>
     <RowDefinition Height="Auto"/>
     <RowDefinition Height="*"/>
@@ -12,16 +13,26 @@ Width="1200" Height="700">
   </Grid.RowDefinitions>
 
   <!-- Filter Panel -->
-  <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,12">
-    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold">Fiscal Year:</TextBlock>
-    <ComboBox x:Name="FiscalYearCombo" Width="180" SelectionChanged="FiscalYearCombo_SelectionChanged" />
-    <TextBlock x:Name="TotalPnlText" VerticalAlignment="Center" Margin="24,0,0,0" FontWeight="Bold" FontSize="14" />
-  </StackPanel>
+  <Border Grid.Row="0" Background="{StaticResource CardSurfaceBrush}" 
+          CornerRadius="8" Padding="16" Margin="0,0,0,12"
+          BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+    <StackPanel Orientation="Horizontal" Spacing="16">
+      <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" 
+                 Foreground="{StaticResource PrimaryNavyBrush}">Fiscal Year:</TextBlock>
+      <ComboBox x:Name="FiscalYearCombo" Width="180" SelectionChanged="FiscalYearCombo_SelectionChanged" />
+      <Border Width="1" Background="{StaticResource BorderBrush}" Margin="8,4" />
+      <TextBlock x:Name="TotalPnlText" VerticalAlignment="Center" FontWeight="Bold" FontSize="16" 
+                 Foreground="{StaticResource AccentBlueBrush}"/>
+    </StackPanel>
+  </Border>
 
   <!-- Tabbed Content -->
-  <TabControl Grid.Row="1" Margin="0,0,0,12">
-      <TabItem Header="Allocation Details">
-        <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+  <Border Grid.Row="1" Classes="card" Padding="0" Margin="0,0,0,12">
+  <TabControl Padding="0">
+      <TabItem Header="?? Allocation Details">
+        <DataGrid x:Name="AuditGrid" AutoGenerateColumns="False" IsReadOnly="True" 
+                  GridLinesVisibility="Horizontal" BorderThickness="0"
+                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Alloc ID" Binding="{Binding AllocationId}" Width="70"/>
             <DataGridTextColumn Header="Sell Txn" Binding="{Binding SellTxnId}" Width="Auto" MinWidth="70"/>
@@ -76,8 +87,10 @@ Width="1200" Height="700">
         </DataGrid>
       </TabItem>
 
-      <TabItem Header="Summary by Ticker">
-        <DataGrid x:Name="SummaryGrid" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+      <TabItem Header="?? Summary by Ticker">
+        <DataGrid x:Name="SummaryGrid" AutoGenerateColumns="False" IsReadOnly="True" 
+                  GridLinesVisibility="Horizontal" BorderThickness="0"
+                  HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
           <DataGrid.Columns>
             <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="120" FontWeight="SemiBold" />
             <DataGridTemplateColumn Header="Gross P&amp;L" Width="*" MinWidth="150">
@@ -98,12 +111,13 @@ Width="1200" Height="700">
         </DataGrid>
       </TabItem>
     </TabControl>
+    </Border>
 
     <!-- Button Panel -->
-    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-      <Button Content="Export Allocations CSV" Click="Export_Click" Padding="12,6"/>
-      <Button Content="Export FY Summary" Click="ExportFiscalPnl_Click" Padding="12,6"/>
-      <Button Content="Close" Click="Close_Click" Padding="12,6"/>
+    <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+      <Button Content="?? Export Allocations CSV" Click="Export_Click" Classes="secondary"/>
+      <Button Content="?? Export FY Summary" Click="ExportFiscalPnl_Click" Classes="secondary"/>
+      <Button Content="Close" Click="Close_Click" Classes="primary" MinWidth="100"/>
     </StackPanel>
   </Grid>
 </Window>

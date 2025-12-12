@@ -5,54 +5,59 @@ xmlns:sys="clr-namespace:System;assembly=System.Runtime"
 x:Class="ShareTracker.UI.Views.ImportDialog"
 Title="Import Trades"
 Icon="/Assets/avalonia-logo.ico"
-Width="700" Height="400">
+Width="800" Height="500"
+Background="{StaticResource AppBackgroundBrush}">
   <Design.DataContext>
     <vm:MainWindowViewModel/>
   </Design.DataContext>
 
-  <DockPanel Margin="8" LastChildFill="True">
+  <DockPanel Margin="16" LastChildFill="True">
     <!-- Top: selector and label -->
-    <StackPanel DockPanel.Dock="Top" Orientation="Vertical" Spacing="6">
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Select CSV..." Click="SelectCsv_Click"/>
-        <TextBlock Name="SelectedPath" VerticalAlignment="Center" TextWrapping="Wrap" Width="460"/>
+    <Border DockPanel.Dock="Top" Classes="card" Padding="16" Margin="0,0,0,12">
+      <StackPanel Orientation="Vertical" Spacing="12">
+        <TextBlock Text="Import CSV File" FontSize="16" FontWeight="SemiBold" 
+                   Foreground="{StaticResource PrimaryNavyBrush}"/>
+        <StackPanel Orientation="Horizontal" Spacing="12">
+          <Button Content="?? Select CSV..." Click="SelectCsv_Click" Classes="primary"/>
+          <TextBlock Name="SelectedPath" VerticalAlignment="Center" TextWrapping="Wrap" 
+                     Foreground="{StaticResource TextSecondaryBrush}" Width="500"/>
+        </StackPanel>
+        <TextBlock Text="Preview (mapped to Trade view):" 
+                   Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
       </StackPanel>
-      <TextBlock Text="Preview (mapped to Trade view):" Margin="0,4,0,0" />
-    </StackPanel>
+    </Border>
 
     <!-- Bottom: actions -->
-    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,8,0,0">
-      <Button Content="Cancel" Click="Cancel_Click"/>
-      <Button Content="OK" Click="Ok_Click"/>
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12" Margin="0,12,0,0">
+      <Button Content="Cancel" Click="Cancel_Click" Classes="secondary" MinWidth="100"/>
+      <Button Content="Import" Click="Ok_Click" Classes="success" MinWidth="100"/>
     </StackPanel>
 
     <!-- Main: preview grid fills remaining space -->
-    <DataGrid Name="PreviewGrid" AutoGenerateColumns="False" IsReadOnly="False" Margin="0,8,0,8" MinHeight="150"
+    <Border Classes="card" Padding="0">
+    <DataGrid Name="PreviewGrid" AutoGenerateColumns="False" IsReadOnly="False"
               ItemsSource="{Binding Rows}"
-              HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="28" ColumnHeaderHeight="30"
-              BorderThickness="2" BorderBrush="#FFCCCCCC" Background="White" HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
+              HeadersVisibility="Column" GridLinesVisibility="Horizontal" 
+              BorderThickness="0" Background="Transparent" 
+              HorizontalAlignment="Stretch" VerticalAlignment="Stretch">
       <DataGrid.Styles>
-        <Style Selector="DataGridColumnHeader">
-          <Setter Property="Background" Value="#FFEFEFEF" />
-          <Setter Property="Foreground" Value="#FF222222" />
-          <Setter Property="FontWeight" Value="Bold" />
-        </Style>
         <Style Selector="DataGridRow">
           <Setter Property="Background" Value="{Binding RowBackground}" />
         </Style>
       </DataGrid.Styles>
 
       <DataGrid.Columns>
-        <DataGridCheckBoxColumn Header="Include" Binding="{Binding Include}" Width="60" />
+        <DataGridCheckBoxColumn Header="Include" Binding="{Binding Include}" Width="70" />
         <DataGridTextColumn Header="Row" Binding="{Binding Row}" Width="60" IsReadOnly="True" />
         <DataGridTextColumn Header="Date" Binding="{Binding Date, Mode=TwoWay}" Width="120" />
         <DataGridTextColumn Header="Side" Binding="{Binding Side, Mode=TwoWay}" Width="80" />
         <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker, Mode=TwoWay}" Width="100" />
-        <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity, Mode=TwoWay}" Width="90" />
-        <DataGridTextColumn Header="Price" Binding="{Binding Price, Mode=TwoWay}" Width="90" />
+        <DataGridTextColumn Header="Quantity" Binding="{Binding Quantity, Mode=TwoWay}" Width="100" />
+        <DataGridTextColumn Header="Price" Binding="{Binding Price, Mode=TwoWay}" Width="100" />
         <DataGridTextColumn Header="Error" Binding="{Binding Error}" Width="*" IsReadOnly="True" />
       </DataGrid.Columns>
       
     </DataGrid>
+    </Border>
   </DockPanel>
 </Window>

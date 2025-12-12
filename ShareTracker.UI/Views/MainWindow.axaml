@@ -3,11 +3,12 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 xmlns:vm="using:ShareTracker.UI.ViewModels"
 xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
 xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="450"
+mc:Ignorable="d" d:DesignWidth="1200" d:DesignHeight="700"
 x:Class="ShareTracker.UI.Views.MainWindow"
 x:Name="MainWin"
 Icon="/Assets/avalonia-logo.ico"
-Title="ASX Portfolio Manager">
+Title="ASX Portfolio Manager"
+Background="{StaticResource AppBackgroundBrush}">
 
     <Design.DataContext>
         <!-- This only sets the DataContext for the previewer in an IDE,
@@ -15,9 +16,12 @@ Title="ASX Portfolio Manager">
         <vm:MainWindowViewModel/>
     </Design.DataContext>
 
-    <Grid Margin="8">
+    <Grid>
         <DockPanel LastChildFill="True">
-            <Menu DockPanel.Dock="Top">
+            <!-- Menu Bar -->
+            <Border DockPanel.Dock="Top" Background="{StaticResource CardSurfaceBrush}" 
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1">
+            <Menu Background="Transparent">
                 <MenuItem Header="_File">
                     <MenuItem Header="E_xit" Click="OnExitMenu">
                         <MenuItem.Icon>
@@ -102,56 +106,68 @@ Title="ASX Portfolio Manager">
                         <MenuItem.Icon>
                             <PathIcon Data="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z" Width="16" Height="16"/>
                         </MenuItem.Icon>
-                    </MenuItem>
+                </MenuItem>
                 </MenuItem>
             </Menu>
-
-            <StackPanel Orientation="Horizontal" DockPanel.Dock="Top" Margin="4" Spacing="4"
-                        IsVisible="{Binding IsToolbarVisible}">
-                <Button Command="{Binding AddTradeCommand}" ToolTip.Tip="Add Trade (Ctrl+N)" Padding="6">
-                    <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" Width="18" Height="18"/>
-                </Button>
-                <Border Width="1" Background="#888" Margin="4,2" />
-                <Button Command="{Binding ImportCommand}" ToolTip.Tip="Import CSV" Padding="6">
-                    <PathIcon Data="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" Width="18" Height="18"/>
-                </Button>
-                <Button Command="{Binding ExportCommand}" ToolTip.Tip="Export CSV" Padding="6">
-                    <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" Width="18" Height="18"/>
-                </Button>
-                <Border Width="1" Background="#888" Margin="4,2" />
-                <Button Command="{Binding UndoCommand}" ToolTip.Tip="Undo (Ctrl+Z)" Padding="6">
-                    <PathIcon Data="M12.5 8c-2.65 0-5.05 1.04-6.83 2.73L2.5 7.5v9h9l-3.19-3.19C9.55 12.13 10.98 11.5 12.5 11.5c2.96 0 5.48 1.98 6.25 4.69l2.37-.78C19.99 11.79 16.54 8 12.5 8z" Width="18" Height="18"/>
-                </Button>
-                <Button Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y)" Padding="6">
-                    <PathIcon Data="M18.4 10.6C16.55 9 14.15 8 11.5 8c-4.04 0-7.49 2.79-8.62 6.41l2.37.78C6.02 12.48 8.54 10.5 11.5 10.5c2.02 0 3.85.81 5.19 2.13L13.5 15.5h9v-9l-4.1 4.1z" Width="18" Height="18"/>
-                </Button>
-                <Border Width="1" Background="#888" Margin="4,2" />
-                <TextBlock Text="Period:" VerticalAlignment="Center" Margin="4,0"/>
-                <ComboBox Width="140" SelectedItem="{Binding SelectedPeriod}" ItemsSource="{Binding FiscalYears}"/>
-                <Border Width="1" Background="#888" Margin="4,2" />
-                <TextBox Width="220" Watermark="Search..." />
-            </StackPanel>
-
-            <!-- Status Bar -->
-            <Border DockPanel.Dock="Bottom" Background="#F3F3F3" BorderBrush="#DDD" BorderThickness="1,1,0,0" Padding="6"
-                    IsVisible="{Binding IsStatusBarVisible}">
-                <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center"/>
             </Border>
 
-            <TabControl SelectedIndex="{Binding SelectedTabIndex}">
-            <TabItem Header="Portfolio">
-                <Grid Margin="8">
-                    <DataGrid ItemsSource="{Binding Portfolio}" AutoGenerateColumns="False" IsReadOnly="True">
+            <!-- Toolbar -->
+            <Border DockPanel.Dock="Top" Background="{StaticResource ToolbarBrush}" 
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                    Padding="8,6" IsVisible="{Binding IsToolbarVisible}">
+            <StackPanel Orientation="Horizontal" Spacing="4">
+                <Button Classes="toolbar" Command="{Binding AddTradeCommand}" ToolTip.Tip="Add Trade (Ctrl+N)">
+                    <PathIcon Data="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" Width="18" Height="18" Foreground="{StaticResource AccentBlueBrush}"/>
+                </Button>
+                <Border Width="1" Background="{StaticResource BorderBrush}" Margin="6,4" />
+                <Button Classes="toolbar" Command="{Binding ImportCommand}" ToolTip.Tip="Import CSV">
+                    <PathIcon Data="M9 16h6v-6h4l-7-7-7 7h4v6zm-4 2h14v2H5v-2z" Width="18" Height="18" Foreground="{StaticResource SuccessBrush}"/>
+                </Button>
+                <Button Classes="toolbar" Command="{Binding ExportCommand}" ToolTip.Tip="Export CSV">
+                    <PathIcon Data="M19 9h-4V3H9v6H5l7 7 7-7zM5 18v2h14v-2H5z" Width="18" Height="18" Foreground="{StaticResource SecondaryTealBrush}"/>
+                </Button>
+                <Border Width="1" Background="{StaticResource BorderBrush}" Margin="6,4" />
+                <Button Classes="toolbar" Command="{Binding UndoCommand}" ToolTip.Tip="Undo (Ctrl+Z)">
+                    <PathIcon Data="M12.5 8c-2.65 0-5.05 1.04-6.83 2.73L2.5 7.5v9h9l-3.19-3.19C9.55 12.13 10.98 11.5 12.5 11.5c2.96 0 5.48 1.98 6.25 4.69l2.37-.78C19.99 11.79 16.54 8 12.5 8z" Width="18" Height="18" Foreground="{StaticResource TextSecondaryBrush}"/>
+                </Button>
+                <Button Classes="toolbar" Command="{Binding RedoCommand}" ToolTip.Tip="Redo (Ctrl+Y)">
+                    <PathIcon Data="M18.4 10.6C16.55 9 14.15 8 11.5 8c-4.04 0-7.49 2.79-8.62 6.41l2.37.78C6.02 12.48 8.54 10.5 11.5 10.5c2.02 0 3.85.81 5.19 2.13L13.5 15.5h9v-9l-4.1 4.1z" Width="18" Height="18" Foreground="{StaticResource TextSecondaryBrush}"/>
+                </Button>
+                <Border Width="1" Background="{StaticResource BorderBrush}" Margin="6,4" />
+                <TextBlock Text="Period:" VerticalAlignment="Center" Margin="8,0,4,0" Foreground="{StaticResource TextSecondaryBrush}"/>
+                <ComboBox Width="140" SelectedItem="{Binding SelectedPeriod}" ItemsSource="{Binding FiscalYears}"/>
+                <Border Width="1" Background="{StaticResource BorderBrush}" Margin="6,4" />
+                <TextBox Width="240" Watermark="?? Search trades..." />
+            </StackPanel>
+            </Border>
+
+            <!-- Status Bar -->
+            <Border DockPanel.Dock="Bottom" Background="{StaticResource StatusBarBrush}" 
+                    BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,8"
+                    IsVisible="{Binding IsStatusBarVisible}">
+                <Grid>
+                    <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" 
+                               Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"/>
+                </Grid>
+            </Border>
+
+            <!-- Main Content Area -->
+            <Border Margin="12" Classes="card">
+            <TabControl SelectedIndex="{Binding SelectedTabIndex}" Padding="0">
+            <TabItem Header="?? Portfolio">
+                <Grid Margin="12">
+                    <DataGrid ItemsSource="{Binding Portfolio}" AutoGenerateColumns="False" IsReadOnly="True"
+                              GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
-                            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="100"/>
-                            <DataGridTemplateColumn Header="Qty Open" Width="100">
+                            <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="120"/>
+                            <DataGridTemplateColumn Header="Qty Open" Width="120">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding QtyOpen}" TextAlignment="Right" />
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                            <DataGridTemplateColumn Header="Avg Price" Width="100">
+                            <DataGridTemplateColumn Header="Avg Price" Width="120">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
                                         <TextBlock Text="{Binding AvgPrice, StringFormat='{}{0:F2}'}" TextAlignment="Right" />
@@ -162,9 +178,10 @@ Title="ASX Portfolio Manager">
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="Trades">
-                <Grid RowDefinitions="*,Auto" Margin="8">
-                    <DataGrid Grid.Row="0" ItemsSource="{Binding FilteredTrades}" AutoGenerateColumns="False" IsReadOnly="True">
+            <TabItem Header="?? Trades">
+                <Grid RowDefinitions="*,Auto" Margin="12">
+                    <DataGrid Grid.Row="0" ItemsSource="{Binding FilteredTrades}" AutoGenerateColumns="False" IsReadOnly="True"
+                              GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Id" Binding="{Binding Id}" Width="60"/>
                             <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="100"/>
@@ -210,17 +227,21 @@ Title="ASX Portfolio Manager">
                         </DataGrid.Columns>
                     </DataGrid>
 
-                    <TextBlock Grid.Row="1" Text="Ready" HorizontalAlignment="Left"/>
+                    <TextBlock Grid.Row="1" Text="Ready" HorizontalAlignment="Left" 
+                               Foreground="{StaticResource TextMutedBrush}" Margin="0,8,0,0"/>
                 </Grid>
             </TabItem>
-            <TabItem Header="Allocation Audit">
-                <Grid Margin="8">
+            <TabItem Header="?? Allocation Audit">
+                <Grid Margin="12">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <TextBlock Grid.Row="0" Text="{Binding AllocationTotalPnl, StringFormat='Total P&amp;L: {0:N2}'}" FontWeight="Bold" FontSize="14" Margin="0,0,0,8"/>
-                    <DataGrid Grid.Row="1" ItemsSource="{Binding Allocations}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal">
+                    <TextBlock Grid.Row="0" Text="{Binding AllocationTotalPnl, StringFormat='Total P&amp;L: {0:N2}'}" 
+                               FontWeight="Bold" FontSize="16" Margin="0,0,0,12"
+                               Foreground="{StaticResource AccentBlueBrush}"/>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Allocations}" AutoGenerateColumns="False" IsReadOnly="True" 
+                              GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Alloc ID" Binding="{Binding AllocationId}" Width="70"/>
                             <DataGridTextColumn Header="Sell Txn" Binding="{Binding SellTxnId}" Width="Auto" MinWidth="70"/>
@@ -275,9 +296,10 @@ Title="ASX Portfolio Manager">
                     </DataGrid>
                 </Grid>
             </TabItem>
-            <TabItem Header="P&amp;L Summary">
-                <Grid Margin="8">
-                    <DataGrid ItemsSource="{Binding AllocationSummary}" AutoGenerateColumns="False" IsReadOnly="True" GridLinesVisibility="Horizontal">
+            <TabItem Header="?? P&amp;L Summary">
+                <Grid Margin="12">
+                    <DataGrid ItemsSource="{Binding AllocationSummary}" AutoGenerateColumns="False" IsReadOnly="True" 
+                              GridLinesVisibility="Horizontal" BorderThickness="0">
                         <DataGrid.Columns>
                             <DataGridTextColumn Header="Ticker" Binding="{Binding Ticker}" Width="*" MinWidth="120" FontWeight="SemiBold" />
                             <DataGridTemplateColumn Header="Gross P&amp;L" Width="*" MinWidth="150">
@@ -299,6 +321,7 @@ Title="ASX Portfolio Manager">
                 </Grid>
             </TabItem>
             </TabControl>
+            </Border>
         </DockPanel>
     </Grid>
 

@@ -1,13 +1,19 @@
 <Window xmlns="https://github.com/avaloniaui"
 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 x:Class="ShareTracker.UI.Views.InfoWindow"
-Title="Info"
+Title="About ASX Portfolio Manager"
 Icon="/Assets/avalonia-logo.ico"
-Width="320" Height="160">
-  <StackPanel Margin="12" Spacing="8">
-    <TextBlock x:Name="MessageText" TextWrapping="Wrap" />
-    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
-      <Button Content="OK" Click="Ok_Click"/>
+Width="400" Height="220"
+Background="{StaticResource AppBackgroundBrush}">
+  <Grid Margin="24" RowDefinitions="*,Auto">
+    <StackPanel Grid.Row="0" Spacing="12">
+      <TextBlock Text="ASX Portfolio Manager" FontSize="20" FontWeight="Bold" 
+                 Foreground="{StaticResource PrimaryNavyBrush}"/>
+      <TextBlock x:Name="MessageText" TextWrapping="Wrap" 
+                 Foreground="{StaticResource TextSecondaryBrush}" FontSize="13" LineHeight="20"/>
     </StackPanel>
-  </StackPanel>
+    <StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+      <Button Content="OK" Click="Ok_Click" Classes="primary" MinWidth="100"/>
+    </StackPanel>
+  </Grid>
 </Window>

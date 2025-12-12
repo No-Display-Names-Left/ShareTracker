@@ -4,9 +4,10 @@
         Title="Application Log"
         Icon="/Assets/avalonia-logo.ico"
         Width="900" Height="600"
-        WindowStartupLocation="CenterOwner">
+        WindowStartupLocation="CenterOwner"
+        Background="{StaticResource AppBackgroundBrush}">
     
-    <Grid Margin="12">
+    <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
@@ -14,14 +15,19 @@
         </Grid.RowDefinitions>
 
         <!-- Header with log file info -->
-        <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="12" Margin="0,0,0,12">
-            <TextBlock x:Name="LogPathText" Text="Log file: " VerticalAlignment="Center" Foreground="#666"/>
-            <Button x:Name="RefreshButton" Content="Refresh" Click="Refresh_Click" Padding="8,4"/>
-            <Button x:Name="OpenFolderButton" Content="Open Folder" Click="OpenFolder_Click" Padding="8,4"/>
-        </StackPanel>
+        <Border Grid.Row="0" Background="{StaticResource CardSurfaceBrush}" 
+                CornerRadius="8" Padding="16" Margin="0,0,0,12"
+                BorderBrush="{StaticResource BorderBrush}" BorderThickness="1">
+            <StackPanel Orientation="Horizontal" Spacing="16">
+                <TextBlock x:Name="LogPathText" Text="Log file: " VerticalAlignment="Center" 
+                           Foreground="{StaticResource TextSecondaryBrush}" FontSize="13"/>
+                <Button x:Name="RefreshButton" Content="? Refresh" Click="Refresh_Click" Classes="secondary"/>
+                <Button x:Name="OpenFolderButton" Content="?? Open Folder" Click="OpenFolder_Click" Classes="secondary"/>
+            </StackPanel>
+        </Border>
 
         <!-- Log content area -->
-        <Border Grid.Row="1" BorderBrush="#DDD" BorderThickness="1" CornerRadius="4">
+        <Border Grid.Row="1" Classes="card" Padding="0">
             <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                 <TextBox x:Name="LogContentText"
                          IsReadOnly="True"
@@ -30,13 +36,14 @@
                          FontFamily="Consolas, Courier New, monospace"
                          FontSize="12"
                          BorderThickness="0"
-                         Padding="8"/>
+                         Background="Transparent"
+                         Padding="12"/>
             </ScrollViewer>
         </Border>
 
         <!-- Footer with Close button -->
-        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
-            <Button Content="Close" Width="80" Click="Close_Click" IsDefault="True"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,16,0,0">
+            <Button Content="Close" Click="Close_Click" Classes="primary" MinWidth="100" IsDefault="True"/>
         </StackPanel>
     </Grid>
 </Window>

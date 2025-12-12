@@ -3,33 +3,40 @@ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
 x:Class="ShareTracker.UI.Views.DateRangeDialog"
 Title="Select Date Range"
 Icon="/Assets/avalonia-logo.ico"
-Width="420" Height="220"
+Width="440" Height="260"
 WindowStartupLocation="CenterOwner"
-CanResize="False">
-    <Grid Margin="20">
+CanResize="False"
+Background="{StaticResource AppBackgroundBrush}">
+    <Grid Margin="24">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="60"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
+        
+        <!-- Card container for form -->
+        <Border Grid.Row="0" Classes="card">
+            <Grid RowDefinitions="Auto,16,Auto,16,Auto" ColumnDefinitions="70,*">
+                <TextBlock Grid.Row="0" Grid.ColumnSpan="2" Text="Select Date Range" 
+                           FontSize="16" FontWeight="SemiBold" 
+                           Foreground="{StaticResource PrimaryNavyBrush}" Margin="0,0,0,8"/>
+                
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="From:" VerticalAlignment="Center" 
+                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                <DatePicker Grid.Row="2" Grid.Column="1" x:Name="FromDatePicker" HorizontalAlignment="Stretch"/>
 
-        <TextBlock Grid.Row="0" Grid.Column="0" Text="From:" VerticalAlignment="Center" Margin="0,0,12,12"/>
-        <DatePicker Grid.Row="0" Grid.Column="1" x:Name="FromDatePicker" Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="280"/>
+                <TextBlock Grid.Row="4" Grid.Column="0" Text="To:" VerticalAlignment="Center" 
+                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                <DatePicker Grid.Row="4" Grid.Column="1" x:Name="ToDatePicker" HorizontalAlignment="Stretch"/>
+            </Grid>
+        </Border>
+        
+        <TextBlock Grid.Row="1" x:Name="ErrorText" Foreground="{StaticResource DangerBrush}" 
+                   TextWrapping="Wrap" Margin="0,12,0,0" FontSize="12"/>
 
-        <TextBlock Grid.Row="1" Grid.Column="0" Text="To:" VerticalAlignment="Center" Margin="0,0,12,12"/>
-        <DatePicker Grid.Row="1" Grid.Column="1" x:Name="ToDatePicker" Margin="0,0,0,12" HorizontalAlignment="Left" MinWidth="280"/>
-
-        <TextBlock Grid.Row="2" Grid.ColumnSpan="2" x:Name="ErrorText" Foreground="Red" TextWrapping="Wrap" Margin="0,4,0,0"/>
-
-        <StackPanel Grid.Row="4" Grid.ColumnSpan="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8">
-            <Button Content="OK" Width="80" Click="OnOk"/>
-            <Button Content="Cancel" Width="80" Click="OnCancel"/>
+        <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="12">
+            <Button Content="Cancel" Click="OnCancel" Classes="secondary" MinWidth="100"/>
+            <Button Content="OK" Click="OnOk" Classes="primary" MinWidth="100"/>
         </StackPanel>
     </Grid>
 </Window>

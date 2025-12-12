@@ -2,23 +2,210 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="ShareTracker.UI.App"
              xmlns:local="using:ShareTracker.UI"
-             RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
+             RequestedThemeVariant="Light">
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <!-- Brand Colors -->
+            <Color x:Key="PrimaryNavy">#1E3A5F</Color>
+            <Color x:Key="PrimaryNavyHover">#2A4A73</Color>
+            <Color x:Key="AccentBlue">#2D7DD2</Color>
+            <Color x:Key="SecondaryTeal">#17A2B8</Color>
+            
+            <!-- Semantic Colors -->
+            <Color x:Key="SuccessGreen">#28A745</Color>
+            <Color x:Key="DangerRed">#DC3545</Color>
+            <Color x:Key="WarningAmber">#FFC107</Color>
+            
+            <!-- Surface Colors -->
+            <Color x:Key="AppBackground">#F8F9FA</Color>
+            <Color x:Key="CardSurface">#FFFFFF</Color>
+            <Color x:Key="BorderColor">#DEE2E6</Color>
+            <Color x:Key="StatusBarBackground">#E9ECEF</Color>
+            <Color x:Key="ToolbarBackground">#FFFFFF</Color>
+            
+            <!-- DataGrid Colors -->
+            <Color x:Key="GridRowAlternate">#F8F9FA</Color>
+            <Color x:Key="GridRowHover">#E3F2FD</Color>
+            <Color x:Key="GridRowSelected">#BBDEFB</Color>
+            
+            <!-- Text Colors -->
+            <Color x:Key="TextPrimary">#212529</Color>
+            <Color x:Key="TextSecondary">#6C757D</Color>
+            <Color x:Key="TextMuted">#ADB5BD</Color>
+            
+            <!-- Brushes -->
+            <SolidColorBrush x:Key="PrimaryNavyBrush" Color="{StaticResource PrimaryNavy}"/>
+            <SolidColorBrush x:Key="PrimaryNavyHoverBrush" Color="{StaticResource PrimaryNavyHover}"/>
+            <SolidColorBrush x:Key="AccentBlueBrush" Color="{StaticResource AccentBlue}"/>
+            <SolidColorBrush x:Key="SecondaryTealBrush" Color="{StaticResource SecondaryTeal}"/>
+            <SolidColorBrush x:Key="SuccessBrush" Color="{StaticResource SuccessGreen}"/>
+            <SolidColorBrush x:Key="DangerBrush" Color="{StaticResource DangerRed}"/>
+            <SolidColorBrush x:Key="WarningBrush" Color="{StaticResource WarningAmber}"/>
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="{StaticResource AppBackground}"/>
+            <SolidColorBrush x:Key="CardSurfaceBrush" Color="{StaticResource CardSurface}"/>
+            <SolidColorBrush x:Key="BorderBrush" Color="{StaticResource BorderColor}"/>
+            <SolidColorBrush x:Key="StatusBarBrush" Color="{StaticResource StatusBarBackground}"/>
+            <SolidColorBrush x:Key="ToolbarBrush" Color="{StaticResource ToolbarBackground}"/>
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="{StaticResource TextPrimary}"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="{StaticResource TextSecondary}"/>
+            <SolidColorBrush x:Key="TextMutedBrush" Color="{StaticResource TextMuted}"/>
+            <SolidColorBrush x:Key="GridRowAlternateBrush" Color="{StaticResource GridRowAlternate}"/>
+            <SolidColorBrush x:Key="GridRowHoverBrush" Color="{StaticResource GridRowHover}"/>
+            <SolidColorBrush x:Key="GridRowSelectedBrush" Color="{StaticResource GridRowSelected}"/>
+        </ResourceDictionary>
+    </Application.Resources>
 
     <Application.DataTemplates>
         <local:ViewLocator/>
     </Application.DataTemplates>
 
-
     <Application.Styles>
-        <!-- Base app theme -->
         <FluentTheme />
-
-        <!-- DataGrid theme (required for visual styling) -->
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
-        <!-- If you were using Simple theme instead:
-    <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Simple.xaml"/>
-    -->
+        
+        <!-- Primary Button Style -->
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{StaticResource PrimaryNavyBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.primary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource PrimaryNavyHoverBrush}"/>
+        </Style>
+        
+        <!-- Success Button Style -->
+        <Style Selector="Button.success">
+            <Setter Property="Background" Value="{StaticResource SuccessBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.success:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#218838"/>
+        </Style>
+        
+        <!-- Danger Button Style -->
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="{StaticResource DangerBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="16,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.danger:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="#C82333"/>
+        </Style>
+        
+        <!-- Secondary/Outline Button Style -->
+        <Style Selector="Button.secondary">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="16,8"/>
+        </Style>
+        <Style Selector="Button.secondary:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource GridRowAlternateBrush}"/>
+        </Style>
+        
+        <!-- Toolbar Button Style -->
+        <Style Selector="Button.toolbar">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8"/>
+            <Setter Property="CornerRadius" Value="4"/>
+        </Style>
+        <Style Selector="Button.toolbar:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource GridRowHoverBrush}"/>
+        </Style>
+        
+        <!-- DataGrid Header Styling -->
+        <Style Selector="DataGridColumnHeader">
+            <Setter Property="Background" Value="{StaticResource PrimaryNavyBrush}"/>
+            <Setter Property="Foreground" Value="White"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Padding" Value="12,10"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        
+        <!-- DataGrid Row Styling -->
+        <Style Selector="DataGridRow">
+            <Setter Property="Padding" Value="0,2"/>
+        </Style>
+        <Style Selector="DataGridRow:nth-child(even)">
+            <Setter Property="Background" Value="{StaticResource GridRowAlternateBrush}"/>
+        </Style>
+        <Style Selector="DataGridRow:pointerover">
+            <Setter Property="Background" Value="{StaticResource GridRowHoverBrush}"/>
+        </Style>
+        <Style Selector="DataGridRow:selected">
+            <Setter Property="Background" Value="{StaticResource GridRowSelectedBrush}"/>
+        </Style>
+        
+        <!-- DataGrid Cell Styling -->
+        <Style Selector="DataGridCell">
+            <Setter Property="Padding" Value="12,8"/>
+            <Setter Property="FontSize" Value="13"/>
+        </Style>
+        
+        <!-- TabItem Styling -->
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Padding" Value="16,10"/>
+            <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
+        </Style>
+        <Style Selector="TabItem:selected">
+            <Setter Property="Foreground" Value="{StaticResource AccentBlueBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        
+        <!-- Card Style -->
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{StaticResource CardSurfaceBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="8"/>
+            <Setter Property="Padding" Value="16"/>
+            <Setter Property="BoxShadow" Value="0 2 8 0 #1A000000"/>
+        </Style>
+        
+        <!-- TextBox Styling -->
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BorderBrush}"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        <Style Selector="TextBox:focus">
+            <Setter Property="BorderBrush" Value="{StaticResource AccentBlueBrush}"/>
+        </Style>
+        
+        <!-- ComboBox Styling -->
+        <Style Selector="ComboBox">
+            <Setter Property="CornerRadius" Value="4"/>
+            <Setter Property="Padding" Value="10,8"/>
+        </Style>
+        
+        <!-- Menu Styling -->
+        <Style Selector="Menu">
+            <Setter Property="Background" Value="{StaticResource CardSurfaceBrush}"/>
+            <Setter Property="Padding" Value="4,2"/>
+        </Style>
+        
+        <!-- Profit text (positive values) -->
+        <Style Selector="TextBlock.profit">
+            <Setter Property="Foreground" Value="{StaticResource SuccessBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        
+        <!-- Loss text (negative values) -->
+        <Style Selector="TextBlock.loss">
+            <Setter Property="Foreground" Value="{StaticResource DangerBrush}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
     </Application.Styles>
 
 </Application>
