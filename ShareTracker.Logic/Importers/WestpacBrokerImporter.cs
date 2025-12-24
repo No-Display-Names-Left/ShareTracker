@@ -14,7 +14,7 @@ namespace ShareTracker.Logic
     public class WestpacBrokerImporter : IBrokerImporter
     {
         public string ImporterName => "Westpac Broker Statement";
-        public string FormatDescription => "Westpac CSV format with Date, Type, and Detail columns. Detail format: 'B 100 BHP @ 45.50'";
+        public string FormatDescription => "Westpac CSV format with Date, Type, and Detail columns. Detail format: 'B 100 ABC 1.23'";
 
         private const string DateColumnName = "Date";
         private const string DetailsColumnName = "Detail";
