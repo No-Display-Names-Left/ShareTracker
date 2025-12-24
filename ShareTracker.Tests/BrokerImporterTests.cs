@@ -268,7 +268,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
     }
 
     [Fact]
-    public void SimpleBrokerImporter_ImportFromFile_ImportsWithBrokerage()
+        public async System.Threading.Tasks.Task SimpleBrokerImporter_ImportFromFile_ImportsWithBrokerage()
     {
         // Arrange
         var csvContent = @"Date,Side,Ticker,Quantity,Price,Brokerage
@@ -297,7 +297,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             Assert.All(results, r => Assert.True(r.Success));
             
             // Verify trades were created
-            var portfolio = svc.GetPortfolioSummary();
+            var portfolio = await svc.GetPortfolioSummaryAsync();
             Assert.Equal(3, portfolio.Count);
             
             var bhp = portfolio.FirstOrDefault(p => p.Ticker == "BHP");
@@ -366,7 +366,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
 
     // Cross-Importer Compatibility Tests - Ensure both importers produce identical results
     [Fact]
-    public void BothImporters_SameTradeData_ProduceIdenticalPortfolios()
+        public async System.Threading.Tasks.Task BothImporters_SameTradeData_ProduceIdenticalPortfolios()
     {
         // Arrange - Create equivalent CSVs for both formats
         var westpacCsv = @"Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($),
@@ -406,8 +406,8 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             simpleImporter.ImportFromFile(simpleFile, svc2);
 
             // Assert - Portfolios should be identical
-            var portfolio1 = svc1.GetPortfolioSummary().OrderBy(p => p.Ticker).ToList();
-            var portfolio2 = svc2.GetPortfolioSummary().OrderBy(p => p.Ticker).ToList();
+            var portfolio1 = (await svc1.GetPortfolioSummaryAsync()).OrderBy(p => p.Ticker).ToList();
+            var portfolio2 = (await svc2.GetPortfolioSummaryAsync()).OrderBy(p => p.Ticker).ToList();
 
             Assert.Equal(portfolio1.Count, portfolio2.Count);
             Assert.Equal(3, portfolio1.Count);
@@ -427,7 +427,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
     }
 
     [Fact]
-    public void BothImporters_BuyAndSellScenario_ProduceIdenticalResults()
+        public async System.Threading.Tasks.Task BothImporters_BuyAndSellScenario_ProduceIdenticalResults()
     {
         // Arrange - Test FIFO allocation with both importers
         var westpacCsv = @"Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($),
@@ -467,8 +467,8 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             simpleImporter.ImportFromFile(simpleFile, svc2);
 
             // Assert - Compare portfolios
-            var portfolio1 = svc1.GetPortfolioSummary();
-            var portfolio2 = svc2.GetPortfolioSummary();
+            var portfolio1 = await svc1.GetPortfolioSummaryAsync();
+            var portfolio2 = await svc2.GetPortfolioSummaryAsync();
 
             Assert.Single(portfolio1);
             Assert.Single(portfolio2);
@@ -553,7 +553,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
     }
 
     [Fact]
-    public void BothImporters_MultipleTickersMultipleDates_IdenticalPortfolios()
+    public async System.Threading.Tasks.Task BothImporters_MultipleTickersMultipleDates_IdenticalPortfolios()
     {
         // Arrange - Complex scenario with multiple tickers over time
         var westpacCsv = @"Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($),
@@ -597,8 +597,8 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             simpleImporter.ImportFromFile(simpleFile, svc2);
 
             // Assert - Compare complete portfolios
-            var portfolio1 = svc1.GetPortfolioSummary().OrderBy(p => p.Ticker).ToList();
-            var portfolio2 = svc2.GetPortfolioSummary().OrderBy(p => p.Ticker).ToList();
+            var portfolio1 = (await svc1.GetPortfolioSummaryAsync()).OrderBy(p => p.Ticker).ToList();
+            var portfolio2 = (await svc2.GetPortfolioSummaryAsync()).OrderBy(p => p.Ticker).ToList();
 
             Assert.Equal(3, portfolio1.Count);
             Assert.Equal(3, portfolio2.Count);

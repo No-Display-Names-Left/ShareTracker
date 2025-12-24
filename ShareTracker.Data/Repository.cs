@@ -9,7 +9,7 @@ public record AssetDto(int Id, string Ticker, string? Name);
 public record TradeDto(int Id, int AssetId, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud, DateTime CreatedAt);
 public record LotDto(int Id, int AssetId, int BuyTxnId, DateTime AcquiredDate, int QtyOpen, int QtyInitial);
 public record AllocationDto(int Id, int SellTxnId, int LotId, int QtyUsed);
-public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice);
+public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null);
 public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare);
 public record AllocationAuditDto(int AllocationId, int SellTxnId, int LotId, int QtyUsed, string Ticker, DateTime BuyDate, DateTime SellDate, decimal BuyPrice, decimal SellPrice, decimal BuyBrokerage, decimal SellBrokerage, decimal CostPerShare, decimal SellBrokerageAllocated, decimal RealizedPnl, int HoldingDays, DateTime CreatedAt);
 
@@ -226,6 +226,29 @@ ORDER BY a.ticker;
             var avg = rdr.IsDBNull(2) ? 0m : rdr.GetDecimal(2);
             list.Add(new PortfolioRow(ticker, qty, avg));
         }
+
+        // Enrich with latest price and market value (qty * latest)
+        for (int i = 0; i < list.Count; i++)
+        {
+            var row = list[i];
+            try
+            {
+                var latest = GetLatestPriceForTicker(row.Ticker);
+                decimal? market = null;
+                decimal? pct = null;
+                if (latest.HasValue)
+                {
+                    market = latest.Value * row.QtyOpen;
+                    if (row.AvgPrice > 0) pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
+                }
+                list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct);
+            }
+            catch
+            {
+                // ignore price lookup failures for hobby app
+            }
+        }
+
         return list;
     }
 

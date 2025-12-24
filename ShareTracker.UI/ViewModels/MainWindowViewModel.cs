@@ -174,13 +174,26 @@ namespace ShareTracker.UI.ViewModels
             Trades.Add(new TradeViewModel(3, "BHP", "SELL", new DateTime(2026,2,15), 120, 45m, 0m));
         }
 
-        private void LoadPortfolio()
+        private async void LoadPortfolio()
         {
             if (_service == null) return;
             Portfolio.Clear();
-            var rows = _service.GetPortfolioSummary();
-            foreach (var r in rows)
-                Portfolio.Add(r);
+            try
+            {
+                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10));
+                var rows = await _service.GetPortfolioSummaryAsync(cts.Token).ConfigureAwait(false);
+                // marshal back to UI thread when updating collection
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                {
+                    Portfolio.Clear();
+                    foreach (var r in rows)
+                        Portfolio.Add(r);
+                });
+            }
+            catch
+            {
+                // on failure leave portfolio empty
+            }
         }
 
         private void LoadAllocations()
@@ -577,9 +590,14 @@ namespace ShareTracker.UI.ViewModels
             // choose which grid to export
             if (SelectedTabIndex == 0)
             {
-                await sw.WriteLineAsync("Ticker,QtyOpen,AvgPrice");
+                await sw.WriteLineAsync("Ticker,QtyOpen,AvgPrice,LastPrice,MarketValue");
                 foreach (var r in Portfolio)
-                    await sw.WriteLineAsync(string.Join(",", QuoteCsv(r.Ticker), r.QtyOpen.ToString(), r.AvgPrice.ToString()));
+                {
+                    var last = r.LastPrice.HasValue ? r.LastPrice.Value.ToString("F2") : "";
+                    var mv = r.MarketValue.HasValue ? r.MarketValue.Value.ToString("F2") : "";
+                    var pct = r.ProfitLossPercent.HasValue ? r.ProfitLossPercent.Value.ToString("F2") : "";
+                    await sw.WriteLineAsync(string.Join(",", QuoteCsv(r.Ticker), r.QtyOpen.ToString(), r.AvgPrice.ToString("F2"), last, mv, pct));
+                }
             }
             else
             {

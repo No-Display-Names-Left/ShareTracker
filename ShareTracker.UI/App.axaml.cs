@@ -1,4 +1,9 @@
+using System;
 using System.Linq;
+using Serilog;
+using Serilog.Events;
+using Serilog.Extensions.Logging;
+using Serilog.Sinks.File;
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Data.Core;
@@ -27,11 +32,47 @@ namespace ShareTracker.UI
                 DisableAvaloniaDataAnnotationValidation();
                 // create repository/service and ensure DB
                 var cs = "Data Source=sharetracker.db";
-                var repoLogger = NullLogger<ShareTracker.Data.Repository>.Instance;
-                var repo = new ShareTracker.Data.Repository(cs, repoLogger);
-                repo.Initialize();
-                var serviceLogger = NullLogger<ShareTracker.Logic.ShareService>.Instance;
-                var service = new ShareTracker.Logic.ShareService(repo, serviceLogger);
+                // Resolve services from Generic Host if available, otherwise fall back to manual Serilog setup
+                var host = Program.AppHost;
+                Microsoft.Extensions.Logging.ILoggerFactory loggerFactory;
+                if (host != null)
+                {
+                    loggerFactory = host.Services.GetService(typeof(Microsoft.Extensions.Logging.ILoggerFactory)) as Microsoft.Extensions.Logging.ILoggerFactory ?? Microsoft.Extensions.Logging.LoggerFactory.Create(_ => { });
+                }
+                else
+                {
+                    var logsPath = System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.LocalApplicationData), "ShareTracker", "Logs");
+                    System.IO.Directory.CreateDirectory(logsPath);
+                    var loggerConfig = new Serilog.LoggerConfiguration()
+                        .MinimumLevel.Information()
+                        .WriteTo.File(System.IO.Path.Combine(logsPath, "sharetracker-.log"), rollingInterval: Serilog.RollingInterval.Day, retainedFileCountLimit: 30, outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}");
+                    Serilog.Log.Logger = loggerConfig.CreateLogger();
+                    loggerFactory = Microsoft.Extensions.Logging.LoggerFactory.Create(builder => builder.AddSerilog(Serilog.Log.Logger, dispose: false));
+                    AppDomain.CurrentDomain.ProcessExit += (_, __) => Serilog.Log.CloseAndFlush();
+                }
+
+                // Prefer to resolve repository/service from host services if available
+                ShareTracker.Data.Repository repo;
+                ShareTracker.Logic.ShareService service;
+
+                if (host != null)
+                {
+                    repo = host.Services.GetService(typeof(ShareTracker.Data.Repository)) as ShareTracker.Data.Repository
+                        ?? new ShareTracker.Data.Repository(cs, loggerFactory.CreateLogger<ShareTracker.Data.Repository>());
+                    repo.Initialize();
+                    service = host.Services.GetService(typeof(ShareTracker.Logic.ShareService)) as ShareTracker.Logic.ShareService
+                        ?? new ShareTracker.Logic.ShareService(repo, loggerFactory.CreateLogger<ShareTracker.Logic.ShareService>());
+                }
+                else
+                {
+                    var repoLoggerLocal = loggerFactory.CreateLogger<ShareTracker.Data.Repository>();
+                    repo = new ShareTracker.Data.Repository(cs, repoLoggerLocal);
+                    repo.Initialize();
+                    var serviceLoggerLocal = loggerFactory.CreateLogger<ShareTracker.Logic.ShareService>();
+                    var yfLoggerLocal = loggerFactory.CreateLogger<ShareTracker.Logic.YahooFinanceApiProvider>();
+                    var priceProviderLocal = new ShareTracker.Logic.YahooFinanceApiProvider(yfLoggerLocal);
+                    service = new ShareTracker.Logic.ShareService(repo, serviceLoggerLocal, priceProviderLocal);
+                }
 
                 desktop.MainWindow = new MainWindow
                 {
@@ -41,6 +82,8 @@ namespace ShareTracker.UI
 
             base.OnFrameworkInitializationCompleted();
         }
+
+        
 
         private void DisableAvaloniaDataAnnotationValidation()
         {

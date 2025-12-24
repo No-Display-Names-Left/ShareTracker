@@ -26,7 +26,7 @@ public partial class AddTradeWindow : Window
                 var svc = serviceField?.GetValue(mw) as ShareTracker.Logic.ShareService;
                 if (svc != null)
                 {
-                    var rows = svc.GetPortfolioSummary();
+                    var rows = svc.GetPortfolioSummaryAsync().GetAwaiter().GetResult();
                     foreach (var r in rows)
                         vm.KnownTickers.Add(r.Ticker);
                 }
