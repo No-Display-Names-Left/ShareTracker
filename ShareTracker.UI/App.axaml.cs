@@ -52,20 +52,23 @@ namespace ShareTracker.UI
                 }
 
                 // Prefer to resolve repository/service from host services if available
-                ShareTracker.Data.Repository repo;
+                ShareTracker.Data.IRepository repo;
                 ShareTracker.Logic.ShareService service;
 
                 if (host != null)
                 {
-                    repo = host.Services.GetService(typeof(ShareTracker.Data.Repository)) as ShareTracker.Data.Repository
-                        ?? new ShareTracker.Data.Repository(cs, loggerFactory.CreateLogger<ShareTracker.Data.Repository>());
+                    repo = host.Services.GetService(typeof(ShareTracker.Data.IRepository)) as ShareTracker.Data.IRepository
+                        ?? new ShareTracker.Data.Repository(cs, loggerFactory.CreateLogger("ShareTracker.Data.Repository"));
                     repo.Initialize();
-                    service = host.Services.GetService(typeof(ShareTracker.Logic.ShareService)) as ShareTracker.Logic.ShareService
-                        ?? new ShareTracker.Logic.ShareService(repo, loggerFactory.CreateLogger<ShareTracker.Logic.ShareService>());
+                    var svc = host.Services.GetService(typeof(ShareTracker.Logic.ShareService)) as ShareTracker.Logic.ShareService;
+                    if (svc != null)
+                        service = svc;
+                    else
+                        service = new ShareTracker.Logic.ShareService(repo, loggerFactory.CreateLogger<ShareTracker.Logic.ShareService>());
                 }
                 else
                 {
-                    var repoLoggerLocal = loggerFactory.CreateLogger<ShareTracker.Data.Repository>();
+                    var repoLoggerLocal = loggerFactory.CreateLogger("ShareTracker.Data.Repository");
                     repo = new ShareTracker.Data.Repository(cs, repoLoggerLocal);
                     repo.Initialize();
                     var serviceLoggerLocal = loggerFactory.CreateLogger<ShareTracker.Logic.ShareService>();

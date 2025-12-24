@@ -174,14 +174,14 @@ Background="{StaticResource AppBackgroundBrush}">
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Last Price ($)" Width="120">
+                                <DataGridTemplateColumn Header="Last Price" Width="120">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding LastPrice, StringFormat='{}{0:F2}'}" TextAlignment="Right" />
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Market value ($)" Width="140">
+                                <DataGridTemplateColumn Header="Market value" Width="140">
                                     <DataGridTemplateColumn.CellTemplate>
                                         <DataTemplate>
                                             <TextBlock Text="{Binding MarketValue, StringFormat='{}{0:F2}'}" TextAlignment="Right" />

@@ -85,7 +85,13 @@ namespace ShareTracker.Logic
             return results;
         }
 
+        // Backwards-compatible synchronous wrapper
         public List<ImportResult> ImportFromFile(string path, ShareService service, decimal defaultBrokerage = 29.95m)
+        {
+            return ImportFromFileAsync(path, service, defaultBrokerage).GetAwaiter().GetResult();
+        }
+
+        public async System.Threading.Tasks.Task<List<ImportResult>> ImportFromFileAsync(string path, ShareService service, decimal defaultBrokerage = 29.95m)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             var results = new List<ImportResult>();
@@ -157,11 +163,11 @@ namespace ShareTracker.Logic
                     int tradeId;
                     if (sideChar == "B")
                     {
-                        tradeId = service.Buy(ticker, date, qty, price, defaultBrokerage);
+                        tradeId = await service.BuyAsync(ticker, date, qty, price, defaultBrokerage, System.Threading.CancellationToken.None).ConfigureAwait(false);
                     }
                     else
                     {
-                        tradeId = service.Sell(ticker, date, qty, price, defaultBrokerage);
+                        tradeId = await service.SellAsync(ticker, date, qty, price, defaultBrokerage, System.Threading.CancellationToken.None).ConfigureAwait(false);
                     }
 
                     results.Add(new ImportResult(row, true, tradeId, null));

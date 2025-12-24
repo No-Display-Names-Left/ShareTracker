@@ -7,6 +7,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ShareTracker.Logic;
 using ShareTracker.Data;
 using Xunit;
+using System.Threading.Tasks;
 
 namespace ShareTracker.Tests;
 
@@ -268,7 +269,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
     }
 
     [Fact]
-        public async System.Threading.Tasks.Task SimpleBrokerImporter_ImportFromFile_ImportsWithBrokerage()
+    public async Task SimpleBrokerImporter_ImportFromFile_ImportsWithBrokerage()
     {
         // Arrange
         var csvContent = @"Date,Side,Ticker,Quantity,Price,Brokerage
@@ -290,7 +291,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
 
             // Act
             var importer = new SimpleBrokerImporter();
-            var results = importer.ImportFromFile(tempFile, svc);
+            var results = await importer.ImportFromFileAsync(tempFile, svc);
 
             // Assert
             Assert.Equal(3, results.Count);
@@ -366,7 +367,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
 
     // Cross-Importer Compatibility Tests - Ensure both importers produce identical results
     [Fact]
-        public async System.Threading.Tasks.Task BothImporters_SameTradeData_ProduceIdenticalPortfolios()
+        public async Task BothImporters_SameTradeData_ProduceIdenticalPortfolios()
     {
         // Arrange - Create equivalent CSVs for both formats
         var westpacCsv = @"Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($),
@@ -403,7 +404,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             repo2.Initialize();
             var svc2 = new ShareService(repo2, serviceLogger);
             var simpleImporter = new SimpleBrokerImporter();
-            simpleImporter.ImportFromFile(simpleFile, svc2);
+            await simpleImporter.ImportFromFileAsync(simpleFile, svc2);
 
             // Assert - Portfolios should be identical
             var portfolio1 = (await svc1.GetPortfolioSummaryAsync()).OrderBy(p => p.Ticker).ToList();
@@ -427,7 +428,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
     }
 
     [Fact]
-        public async System.Threading.Tasks.Task BothImporters_BuyAndSellScenario_ProduceIdenticalResults()
+        public async Task BothImporters_BuyAndSellScenario_ProduceIdenticalResults()
     {
         // Arrange - Test FIFO allocation with both importers
         var westpacCsv = @"Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($),
@@ -464,7 +465,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             repo2.Initialize();
             var svc2 = new ShareService(repo2, serviceLogger);
             var simpleImporter = new SimpleBrokerImporter();
-            simpleImporter.ImportFromFile(simpleFile, svc2);
+            await simpleImporter.ImportFromFileAsync(simpleFile, svc2);
 
             // Assert - Compare portfolios
             var portfolio1 = await svc1.GetPortfolioSummaryAsync();
@@ -553,7 +554,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
     }
 
     [Fact]
-    public async System.Threading.Tasks.Task BothImporters_MultipleTickersMultipleDates_IdenticalPortfolios()
+    public async Task BothImporters_MultipleTickersMultipleDates_IdenticalPortfolios()
     {
         // Arrange - Complex scenario with multiple tickers over time
         var westpacCsv = @"Date,Reference,Type,Detail,Debit ($),Credit ($),Balance ($),
@@ -594,7 +595,7 @@ InvalidDate,T20251107159832-1,Contract,S 1000 BHP @ 0.602080,,597.13,0.00,";
             repo2.Initialize();
             var svc2 = new ShareService(repo2, serviceLogger);
             var simpleImporter = new SimpleBrokerImporter();
-            simpleImporter.ImportFromFile(simpleFile, svc2);
+            await simpleImporter.ImportFromFileAsync(simpleFile, svc2);
 
             // Assert - Compare complete portfolios
             var portfolio1 = (await svc1.GetPortfolioSummaryAsync()).OrderBy(p => p.Ticker).ToList();

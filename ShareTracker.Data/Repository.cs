@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
@@ -13,15 +14,15 @@ public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal
 public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare);
 public record AllocationAuditDto(int AllocationId, int SellTxnId, int LotId, int QtyUsed, string Ticker, DateTime BuyDate, DateTime SellDate, decimal BuyPrice, decimal SellPrice, decimal BuyBrokerage, decimal SellBrokerage, decimal CostPerShare, decimal SellBrokerageAllocated, decimal RealizedPnl, int HoldingDays, DateTime CreatedAt);
 
-public class Repository : IDisposable
+public class Repository : IRepository
 {
     private readonly string _connectionString;
     private readonly SqliteConnection _conn;
-    private readonly ILogger<Repository> _logger;
+    private readonly ILogger _logger;
     private SqliteTransaction? _transaction;
     private bool _disposed;
 
-    public Repository(string connectionString, ILogger<Repository> logger)
+    public Repository(string connectionString, ILogger logger)
     {
         _connectionString = connectionString;
         _logger = logger;
@@ -39,12 +40,133 @@ public class Repository : IDisposable
                 pragma.ExecuteNonQuery();
             }
             _logger.LogInformation("Database connection opened successfully");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Failed to open database connection: {ConnectionString}", connectionString);
+                throw;
+            }
+        }
+
+    public async Task<int> CreateAllocationAsync(int sellTxnId, int lotId, int qtyUsed, System.Threading.CancellationToken cancellationToken = default)
+    {
+        _logger.LogInformation("Creating allocation: SellTxnId={SellTxnId}, LotId={LotId}, QtyUsed={QtyUsed}", sellTxnId, lotId, qtyUsed);
+        try
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.Transaction = _transaction;
+            cmd.CommandText = "INSERT INTO allocation (selltxnid, lotid, qtyused) VALUES ($selltxnid, $lotid, $qtyused);";
+            cmd.Parameters.AddWithValue("$selltxnid", sellTxnId);
+            cmd.Parameters.AddWithValue("$lotid", lotId);
+            cmd.Parameters.AddWithValue("$qtyused", qtyUsed);
+            await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+            cmd.CommandText = "SELECT last_insert_rowid();";
+            cmd.Parameters.Clear();
+            var idObj = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            var id = Convert.ToInt32(idObj);
+            _logger.LogInformation("Allocation created successfully: AllocationId={AllocationId}, SellTxnId={SellTxnId}, LotId={LotId}, QtyUsed={QtyUsed}", id, sellTxnId, lotId, qtyUsed);
+            return id;
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Failed to open database connection: {ConnectionString}", connectionString);
+            _logger.LogError(ex, "Failed to create allocation: SellTxnId={SellTxnId}, LotId={LotId}", sellTxnId, lotId);
             throw;
         }
+    }
+
+    public async Task DeleteTradeAsync(int tradeId, System.Threading.CancellationToken cancellationToken = default)
+    {
+        // We'll run the synchronous logic on a background thread as the implementation uses connection/transaction objects tied to this instance.
+        await Task.Run(() => DeleteTradeAndRevertAllocations(tradeId), cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<List<LotDto>> GetOpenLotsAsync(int assetId, System.Threading.CancellationToken cancellationToken = default)
+    {
+        var list = new List<LotDto>();
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT id, assetid, buytxnid, acquireddate, qtyopen, qtyinitial FROM lot WHERE assetid = $assetid AND qtyopen > 0 ORDER BY acquireddate ASC, id ASC;";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        using var rdr = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+        while (await rdr.ReadAsync(cancellationToken).ConfigureAwait(false))
+        {
+            list.Add(new LotDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetInt32(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetInt32(5)));
+        }
+
+        return list;
+    }
+
+    public async Task<int> GetAvailableQuantityAsync(int assetId, System.Threading.CancellationToken cancellationToken = default)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT COALESCE(SUM(qtyopen),0) FROM lot WHERE assetid = $assetid;";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        var res = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(res);
+    }
+
+    public async Task<int> CreateTradeAsync(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, System.Threading.CancellationToken cancellationToken = default)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud) 
+VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        cmd.Parameters.AddWithValue("$side", side);
+        cmd.Parameters.AddWithValue("$tradedate", tradeDate.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$quantity", quantity);
+        cmd.Parameters.AddWithValue("$priceaud", priceAud);
+        cmd.Parameters.AddWithValue("$brokerageaud", brokerageAud);
+        var idObj = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(idObj);
+    }
+
+    public async Task UpdateLotQtyOpenAsync(int lotId, int newQtyOpen, System.Threading.CancellationToken cancellationToken = default)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "UPDATE lot SET qtyopen = $qtyopen WHERE id = $id;";
+        cmd.Parameters.AddWithValue("$qtyopen", newQtyOpen);
+        cmd.Parameters.AddWithValue("$id", lotId);
+        await cmd.ExecuteNonQueryAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<int> CreateAssetAsync(string ticker, string? name, System.Threading.CancellationToken cancellationToken = default)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "INSERT INTO asset (ticker, name) VALUES ($ticker, $name); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        cmd.Parameters.AddWithValue("$name", (object?)name ?? DBNull.Value);
+        var idObj = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(idObj);
+    }
+
+    public async Task<int> CreateLotAsync(int assetId, int buyTxnId, DateTime acquiredDate, int qtyInitial, System.Threading.CancellationToken cancellationToken = default)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = @"INSERT INTO lot (assetid, buytxnid, acquireddate, qtyopen, qtyinitial) 
+VALUES ($assetid, $buytxnid, $acquireddate, $qtyopen, $qtyinitial); SELECT last_insert_rowid();";
+        cmd.Parameters.AddWithValue("$assetid", assetId);
+        cmd.Parameters.AddWithValue("$buytxnid", buyTxnId);
+        cmd.Parameters.AddWithValue("$acquireddate", acquiredDate.ToString("yyyy-MM-dd"));
+        cmd.Parameters.AddWithValue("$qtyopen", qtyInitial);
+        cmd.Parameters.AddWithValue("$qtyinitial", qtyInitial);
+        var idObj = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        return Convert.ToInt32(idObj);
+    }
+
+    public async Task<int?> GetAssetIdByTickerAsync(string ticker, System.Threading.CancellationToken cancellationToken = default)
+    {
+        using var cmd = _conn.CreateCommand();
+        cmd.Transaction = _transaction;
+        cmd.CommandText = "SELECT id FROM asset WHERE ticker = $ticker LIMIT 1;";
+        cmd.Parameters.AddWithValue("$ticker", ticker);
+        var res = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+        if (res == null) return null;
+        return Convert.ToInt32(res);
     }
 
     public List<LotDetailDto> GetLotDetailsByTicker(string ticker)
@@ -74,15 +196,89 @@ ORDER BY l.acquireddate ASC, l.id ASC;";
             decimal costPerShare = buyPrice + (qtyinitial > 0 ? buyBrokerage / qtyinitial : 0m);
             list.Add(new LotDetailDto(lotId, acquired, qtyopen, qtyinitial, buyPrice, buyBrokerage, costPerShare));
         }
-        _logger.LogDebug("Retrieved {Count} lot details for ticker: {Ticker}", list.Count, ticker);
-        return list;
+                _logger.LogDebug("Retrieved {Count} lot details for ticker: {Ticker}", list.Count, ticker);
+                return list;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error getting lot details for ticker: {Ticker}", ticker);
+                throw;
+            }
         }
-        catch (Exception ex)
+
+        /// <summary>
+        /// Async implementation of GetPortfolioSummary using async ADO.NET APIs.
+        /// </summary>
+        public async Task<List<PortfolioRow>> GetPortfolioSummaryAsync(System.Threading.CancellationToken cancellationToken = default)
         {
-            _logger.LogError(ex, "Error getting lot details for ticker: {Ticker}", ticker);
-            throw;
+            var list = new List<PortfolioRow>();
+
+            using (var cmd = _conn.CreateCommand())
+            {
+                cmd.Transaction = _transaction;
+                cmd.CommandText = @"
+SELECT a.ticker,
+       COALESCE(SUM(l.qtyopen),0) as total_qty,
+       CASE WHEN SUM(l.qtyopen) > 0 
+            THEN SUM(l.qtyopen * (t.priceaud + CASE WHEN l.qtyinitial > 0 THEN t.brokerageaud * 1.0 / l.qtyinitial ELSE 0 END)) / SUM(l.qtyopen) 
+            ELSE 0 
+       END as avg_price
+FROM lot l
+JOIN trade t ON t.id = l.buytxnid
+JOIN asset a ON a.id = l.assetid
+WHERE l.qtyopen > 0
+GROUP BY a.ticker
+ORDER BY a.ticker;
+";
+
+                using var rdr = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
+                while (await rdr.ReadAsync(cancellationToken).ConfigureAwait(false))
+                {
+                    var ticker = rdr.GetString(0);
+                    var qty = rdr.IsDBNull(1) ? 0 : rdr.GetInt32(1);
+                    var avg = rdr.IsDBNull(2) ? 0m : rdr.GetDecimal(2);
+                    list.Add(new PortfolioRow(ticker, qty, avg));
+                }
+            }
+
+            // Enrich with latest price and market value (qty * latest) using async scalar calls
+            for (int i = 0; i < list.Count; i++)
+            {
+                var row = list[i];
+                try
+                {
+                    var latest = await GetLatestPriceForTickerAsync(row.Ticker, cancellationToken).ConfigureAwait(false);
+                    decimal? market = null;
+                    decimal? pct = null;
+                    if (latest.HasValue)
+                    {
+                        market = latest.Value * row.QtyOpen;
+                        if (row.AvgPrice > 0) pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
+                    }
+                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct);
+                }
+                catch
+                {
+                    // ignore price lookup failures for hobby app
+                }
+            }
+
+            return list;
         }
-    }
+
+        /// <summary>
+        /// Async scalar lookup for latest trade price for a ticker.
+        /// </summary>
+        public async Task<decimal?> GetLatestPriceForTickerAsync(string ticker, System.Threading.CancellationToken cancellationToken = default)
+        {
+            using var cmd = _conn.CreateCommand();
+            cmd.Transaction = _transaction;
+            cmd.CommandText = @"SELECT priceaud FROM trade t JOIN asset a ON a.id = t.assetid WHERE a.ticker = $ticker ORDER BY tradedate DESC, t.id DESC LIMIT 1;";
+            cmd.Parameters.AddWithValue("$ticker", ticker);
+            var res = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
+            if (res == null) return null;
+            return Convert.ToDecimal(res);
+        }
 
     public decimal GetRealizedPnlForTicker(string ticker)
     {

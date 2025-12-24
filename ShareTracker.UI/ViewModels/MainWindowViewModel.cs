@@ -2,6 +2,7 @@
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Windows.Input;
+using System.Threading.Tasks;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -52,14 +53,14 @@ namespace ShareTracker.UI.ViewModels
         private bool isStatusBarVisible = true;
 
         public ICommand ApplyFilterCommand { get; }
-        public ICommand AddTradeCommand { get; }
-        public ICommand ImportCommand { get; }
-        public ICommand ExportCommand { get; }
-        public ICommand ShowAllocationAuditCommand { get; }
+        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand AddTradeCommand { get; }
+        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand ImportCommand { get; }
+        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand ExportCommand { get; }
+        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand ShowAllocationAuditCommand { get; }
         public ICommand ToggleToolbarCommand { get; }
         public ICommand ToggleStatusBarCommand { get; }
-        public IRelayCommand UndoCommand { get; }
-        public IRelayCommand RedoCommand { get; }
+        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand UndoCommand { get; }
+        public CommunityToolkit.Mvvm.Input.IAsyncRelayCommand RedoCommand { get; }
 
         private readonly ShareTracker.Logic.ShareService? _service;
 
@@ -80,14 +81,15 @@ namespace ShareTracker.UI.ViewModels
         public MainWindowViewModel()
         {
             ApplyFilterCommand = new RelayCommand(ApplyFilter);
-            AddTradeCommand = new RelayCommand(OnAddTrade);
-            ImportCommand = new RelayCommand(OnImport);
-            ExportCommand = new RelayCommand(OnExport);
-            ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
+            // designer commands use simple async wrappers around sync methods
+            AddTradeCommand = new AsyncRelayCommand(OnAddTradeAsync);
+            ImportCommand = new AsyncRelayCommand(() => Task.CompletedTask);
+            ExportCommand = new AsyncRelayCommand(OnExportAsync);
+            ShowAllocationAuditCommand = new AsyncRelayCommand(OnShowAllocationAuditAsync);
             ToggleToolbarCommand = new RelayCommand(() => IsToolbarVisible = !IsToolbarVisible);
             ToggleStatusBarCommand = new RelayCommand(() => IsStatusBarVisible = !IsStatusBarVisible);
-            UndoCommand = new RelayCommand(OnUndo, CanUndo);
-            RedoCommand = new RelayCommand(OnRedo, CanRedo);
+            UndoCommand = new AsyncRelayCommand(() => Task.Run(() => OnUndo()), () => CanUndo());
+            RedoCommand = new AsyncRelayCommand(() => Task.Run(() => OnRedo()), () => CanRedo());
             // monitor in-memory manager state to update command enabled state
             _inMemoryManager.StateChanged += () => { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); };
             PopulateFiscalYears();
@@ -96,29 +98,56 @@ namespace ShareTracker.UI.ViewModels
             ApplyFilter();
         }
 
+        private async Task LoadTradesFromServiceAsync(System.Threading.CancellationToken cancellationToken = default)
+        {
+            if (_service == null) return;
+            var from = new DateTime(1900, 1, 1);
+            var to = new DateTime(9999, 12, 31);
+            var items = await Task.Run(() => _service.GetTradesWithTickerInRange(from, to), cancellationToken).ConfigureAwait(false);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                Trades.Clear();
+                foreach (var (trade, ticker) in items)
+                {
+                    Trades.Add(new TradeViewModel(trade.Id, ticker, trade.Side, trade.TradeDate, trade.Quantity, trade.PriceAud, trade.BrokerageAud));
+                }
+            });
+        }
+
         // ctor for runtime - inject ShareService
         public MainWindowViewModel(ShareTracker.Logic.ShareService service)
         {
             _service = service;
             ApplyFilterCommand = new RelayCommand(ApplyFilter);
-            AddTradeCommand = new RelayCommand(OnAddTrade);
-            ImportCommand = new RelayCommand(OnImport);
-            ExportCommand = new RelayCommand(OnExport);
-            ShowAllocationAuditCommand = new RelayCommand(OnShowAllocationAudit);
+            AddTradeCommand = new AsyncRelayCommand(OnAddTradeAsync);
+            ImportCommand = new AsyncRelayCommand(OnImportAsync);
+            ExportCommand = new AsyncRelayCommand(OnExportAsync);
+            ShowAllocationAuditCommand = new AsyncRelayCommand(OnShowAllocationAuditAsync);
             ToggleToolbarCommand = new RelayCommand(() => IsToolbarVisible = !IsToolbarVisible);
             ToggleStatusBarCommand = new RelayCommand(() => IsStatusBarVisible = !IsStatusBarVisible);
-            UndoCommand = new RelayCommand(OnUndo, CanUndo);
-            RedoCommand = new RelayCommand(OnRedo, CanRedo);
+            UndoCommand = new AsyncRelayCommand(OnUndo, () => CanUndo());
+            RedoCommand = new AsyncRelayCommand(OnRedoAsync, () => CanRedo());
             // monitor in-memory manager state to update command enabled state
             _inMemoryManager.StateChanged += () => { UndoCommand.NotifyCanExecuteChanged(); RedoCommand.NotifyCanExecuteChanged(); };
-            LoadTradesFromService();
-            LoadPortfolio();
-            PopulateFiscalYears();
-            LoadAllocations();
-            ApplyFilter();
+            _ = InitializeAsync();
         }
 
-        private async void OnImport()
+        private Task InitializeAsync() => Task.Run(async () =>
+        {
+            try
+            {
+                await LoadTradesFromServiceAsync().ConfigureAwait(false);
+                await LoadPortfolioAsync().ConfigureAwait(false);
+                await LoadAllocationsAsync().ConfigureAwait(false);
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { PopulateFiscalYears(); ApplyFilter(); });
+            }
+            catch
+            {
+                // ignore
+            }
+        });
+
+        private async Task OnImportAsync()
         {
             var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
             var dlg = new ShareTracker.UI.Views.ImportDialog(_service);
@@ -126,17 +155,18 @@ namespace ShareTracker.UI.ViewModels
             if (res == true)
             {
                 // reload from service
-                LoadTradesFromService();
-                LoadPortfolio();
-                LoadAllocations();
-                ApplyFilter();
+                await LoadTradesFromServiceAsync().ConfigureAwait(false);
+                await LoadPortfolioAsync().ConfigureAwait(false);
+                await LoadAllocationsAsync().ConfigureAwait(false);
+                // apply filter on UI thread
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ApplyFilter());
                 // If AllocationAuditWindow is open, refresh its rows so allocations from the import are visible
                 try
                 {
                     var desktop = App.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime;
                     if (desktop != null && _service != null)
                     {
-                        var rows = _service.GetAllocationsAudit();
+                        var rows = await Task.Run(() => _service.GetAllocationsAudit()).ConfigureAwait(false);
                         foreach (var w in desktop.Windows)
                         {
                             if (w is ShareTracker.UI.Views.AllocationAuditWindow aw)
@@ -153,17 +183,17 @@ namespace ShareTracker.UI.ViewModels
             }
         }
 
-        private async void OnShowAllocationAudit()
+        private async Task OnShowAllocationAuditAsync()
         {
             // Show all allocations by default (pass a specific sell txn id only when explicitly needed)
             // Previously we tried to infer a sellTxnId from the selection which can cause the window to show
             // only allocations for that single sell. To inspect all allocations use no filter.
-            var rows = _service?.GetAllocationsAudit();
+            var rows = _service == null ? new System.Collections.Generic.List<ShareTracker.Data.AllocationAuditDto>() : await Task.Run(() => _service.GetAllocationsAudit()).ConfigureAwait(false);
             var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
             if (top == null) return;
             
             var win = new ShareTracker.UI.Views.AllocationAuditWindow();
-            win.SetRows(rows ?? new System.Collections.Generic.List<ShareTracker.Data.AllocationAuditDto>());
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => win.SetRows(rows));
             await win.ShowDialog(top);
         }
 
@@ -174,13 +204,13 @@ namespace ShareTracker.UI.ViewModels
             Trades.Add(new TradeViewModel(3, "BHP", "SELL", new DateTime(2026,2,15), 120, 45m, 0m));
         }
 
-        private async void LoadPortfolio()
+        private async Task LoadPortfolioAsync(System.Threading.CancellationToken cancellationToken = default)
         {
             if (_service == null) return;
-            Portfolio.Clear();
             try
             {
-                using var cts = new System.Threading.CancellationTokenSource(TimeSpan.FromSeconds(10));
+                using var cts = System.Threading.CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                cts.CancelAfter(TimeSpan.FromSeconds(10));
                 var rows = await _service.GetPortfolioSummaryAsync(cts.Token).ConfigureAwait(false);
                 // marshal back to UI thread when updating collection
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
@@ -196,11 +226,11 @@ namespace ShareTracker.UI.ViewModels
             }
         }
 
-        private void LoadAllocations()
+        private async Task LoadAllocationsAsync(System.Threading.CancellationToken cancellationToken = default)
         {
             if (_service == null) return;
-            var allRows = _service.GetAllocationsAudit();
-            
+            var allRows = await Task.Run(() => _service.GetAllocationsAudit(), cancellationToken).ConfigureAwait(false);
+
             // Apply date filter based on SellDate
             var filtered = allRows.AsEnumerable();
             if (FromDate != null)
@@ -216,11 +246,13 @@ namespace ShareTracker.UI.ViewModels
             
             var rowsToShow = filtered.ToList();
             
-            Allocations.Clear();
-            foreach (var r in rowsToShow)
-                Allocations.Add(r);
-            
-            AllocationTotalPnl = rowsToShow.Sum(r => r.RealizedPnl);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                Allocations.Clear();
+                foreach (var r in rowsToShow)
+                    Allocations.Add(r);
+                AllocationTotalPnl = rowsToShow.Sum(r => r.RealizedPnl);
+            });
             
             // Build summary by ticker
             AllocationSummary.Clear();
@@ -231,8 +263,11 @@ namespace ShareTracker.UI.ViewModels
                     g.Sum(x => x.RealizedPnl),
                     g.Sum(x => x.HoldingDays > 365 ? x.RealizedPnl * 0.5m : x.RealizedPnl)))
                 .OrderBy(s => s.Ticker);
-            foreach (var s in groups)
-                AllocationSummary.Add(s);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                foreach (var s in groups)
+                    AllocationSummary.Add(s);
+            });
         }
 
         private void LoadSampleAllocations()
@@ -277,7 +312,7 @@ namespace ShareTracker.UI.ViewModels
             }
             else if (value == "Custom...")
             {
-                ShowCustomDateRangeDialog();
+                _ = ShowCustomDateRangeDialogAsync();
             }
             else if (value.StartsWith("FY "))
             {
@@ -291,7 +326,7 @@ namespace ShareTracker.UI.ViewModels
             }
         }
 
-        private async void ShowCustomDateRangeDialog()
+        private async Task ShowCustomDateRangeDialogAsync()
         {
             var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
             if (top == null) return;
@@ -318,17 +353,18 @@ namespace ShareTracker.UI.ViewModels
             }
         }
 
-    public void LoadPortfolioDetails(string ticker)
+        public void LoadPortfolioDetails(string ticker)
     {
         if (_service == null) return;
-        var lots = _service.GetLotDetailsByTicker(ticker);
+            // execute sync repository call off UI thread
+            _ = Task.Run(() => _service.GetLotDetailsByTicker(ticker));
         // For now we just log or could expose a Details collection; left as example
     }
 
-    public async void ExportAllocationsAuditCsv(string? ticker = null)
+        public async Task ExportAllocationsAuditCsv(string? ticker = null)
     {
         if (_service == null) return;
-        var rows = _service.GetAllocationsAudit(ticker);
+        var rows = await System.Threading.Tasks.Task.Run(() => _service.GetAllocationsAudit(ticker)).ConfigureAwait(false);
         var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
         if (top == null) return;
         
@@ -412,16 +448,16 @@ namespace ShareTracker.UI.ViewModels
         partial void OnFromDateChanged(DateTimeOffset? value)
         {
             ApplyFilter();
-            LoadAllocations();
+            _ = LoadAllocationsAsync();
         }
 
         partial void OnToDateChanged(DateTimeOffset? value)
         {
             ApplyFilter();
-            LoadAllocations();
+            _ = LoadAllocationsAsync();
         }
 
-        private async void OnAddTrade()
+        private async Task OnAddTradeAsync()
         {
             var window = new ShareTracker.UI.Views.AddTradeWindow();
             var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
@@ -435,13 +471,13 @@ namespace ShareTracker.UI.ViewModels
                 if (_service != null)
                 {
                     int createdId;
-                    if (result.Side == "BUY") createdId = _service.Buy(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
-                    else createdId = _service.Sell(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage);
+                    if (result.Side == "BUY") createdId = await _service.BuyAsync(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage).ConfigureAwait(false);
+                    else createdId = await _service.SellAsync(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage).ConfigureAwait(false);
 
-                    LoadTradesFromService();
-                    LoadPortfolio();
-                    LoadAllocations();
-                    ApplyFilter();
+                    await LoadTradesFromServiceAsync().ConfigureAwait(false);
+                    await LoadPortfolioAsync().ConfigureAwait(false);
+                    await LoadAllocationsAsync().ConfigureAwait(false);
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ApplyFilter());
 
                     // push persistent undo entry
                     _undoStack.Push(new UndoEntry(true, createdId, result, null));
@@ -476,7 +512,7 @@ namespace ShareTracker.UI.ViewModels
 
         private bool CanUndo() => _undoStack.Count > 0 || _inMemoryManager.CanUndo;
 
-        private void OnUndo()
+        private async Task OnUndo()
         {
             if (!CanUndo()) return;
             var entry = _undoStack.Pop();
@@ -484,11 +520,11 @@ namespace ShareTracker.UI.ViewModels
             {
                 try
                 {
-                    _service.DeleteTrade(entry.TradeId);
-                    LoadTradesFromService();
-                    LoadPortfolio();
-                    LoadAllocations();
-                    ApplyFilter();
+                    await _service.DeleteTradeAsync(entry.TradeId).ConfigureAwait(false);
+                    await LoadTradesFromServiceAsync().ConfigureAwait(false);
+                    await LoadPortfolioAsync().ConfigureAwait(false);
+                    await LoadAllocationsAsync().ConfigureAwait(false);
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ApplyFilter());
                     _redoStack.Push(entry);
                     StatusMessage = "Undo completed (trade removed).";
                 }
@@ -519,26 +555,39 @@ namespace ShareTracker.UI.ViewModels
                 }
             }
 
-            UndoCommand.NotifyCanExecuteChanged();
-            RedoCommand.NotifyCanExecuteChanged();
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                UndoCommand.NotifyCanExecuteChanged();
+                RedoCommand.NotifyCanExecuteChanged();
+            });
+        }
+
+        private async System.Threading.Tasks.Task OnUndoAsync()
+        {
+            await Task.Run(() => OnUndo()).ConfigureAwait(false);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                UndoCommand.NotifyCanExecuteChanged();
+                RedoCommand.NotifyCanExecuteChanged();
+            });
         }
 
         private bool CanRedo() => _redoStack.Count > 0 || _inMemoryManager.CanRedo;
 
-        private void OnRedo()
+        private async Task OnRedo()
         {
             if (!CanRedo()) return;
             var entry = _redoStack.Pop();
-            if (entry.IsPersistent && entry.Data != null && _service != null)
+                if (entry.IsPersistent && entry.Data != null && _service != null)
             {
                 try
                 {
                     var r = entry.Data;
-                    int createdId = r.Side == "BUY" ? _service.Buy(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage) : _service.Sell(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage);
-                    LoadTradesFromService();
-                    LoadPortfolio();
-                    LoadAllocations();
-                    ApplyFilter();
+                    int createdId = r.Side == "BUY" ? await _service.BuyAsync(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage).ConfigureAwait(false) : await _service.SellAsync(r.Ticker, r.Date, r.Quantity, r.Price, r.Brokerage).ConfigureAwait(false);
+                    await LoadTradesFromServiceAsync().ConfigureAwait(false);
+                    await LoadPortfolioAsync().ConfigureAwait(false);
+                    await LoadAllocationsAsync().ConfigureAwait(false);
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ApplyFilter());
                     _undoStack.Push(new UndoEntry(true, createdId, entry.Data, null));
                     StatusMessage = "Redo completed (trade re-created).";
                 }
@@ -571,7 +620,17 @@ namespace ShareTracker.UI.ViewModels
             RedoCommand.NotifyCanExecuteChanged();
         }
 
-        private async void OnExport()
+        private async System.Threading.Tasks.Task OnRedoAsync()
+        {
+            await Task.Run(() => OnRedo()).ConfigureAwait(false);
+            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                UndoCommand.NotifyCanExecuteChanged();
+                RedoCommand.NotifyCanExecuteChanged();
+            });
+        }
+
+        private async Task OnExportAsync()
         {
             var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
             if (top == null) return;

@@ -16,13 +16,19 @@ namespace ShareTracker.Logic
         List<ImportPreviewRow> ParsePreviewFromFile(string path);
 
         /// <summary>
-        /// Import trades from a CSV file into the system
+        /// Import trades from a CSV file into the system (synchronous compatibility wrapper)
         /// </summary>
         /// <param name="path">Path to the CSV file</param>
         /// <param name="service">ShareService to create trades</param>
         /// <param name="defaultBrokerage">Default brokerage fee if not specified in CSV</param>
         /// <returns>List of import results indicating success or failure for each row</returns>
-        List<ImportResult> ImportFromFile(string path, ShareService service, decimal defaultBrokerage = 29.95m);
+        // Backwards-compatible synchronous import
+        //List<ImportResult> ImportFromFile(string path, ShareService service, decimal defaultBrokerage = 29.95m);
+
+        /// <summary>
+        /// Async version of import for callers that can await
+        /// </summary>
+        System.Threading.Tasks.Task<List<ImportResult>> ImportFromFileAsync(string path, ShareService service, decimal defaultBrokerage = 29.95m);
 
         /// <summary>
         /// Get a human-readable name for this importer

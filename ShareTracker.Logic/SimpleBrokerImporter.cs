@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace ShareTracker.Logic
 {
@@ -112,7 +113,7 @@ namespace ShareTracker.Logic
             return results;
         }
 
-        public List<ImportResult> ImportFromFile(string path, ShareService service, decimal defaultBrokerage = 29.95m)
+        public async Task<List<ImportResult>> ImportFromFileAsync(string path, ShareService service, decimal defaultBrokerage = 29.95m)
         {
             if (service == null) throw new ArgumentNullException(nameof(service));
             
@@ -207,11 +208,11 @@ namespace ShareTracker.Logic
                     int tradeId;
                     if (side == 'B')
                     {
-                        tradeId = service.Buy(ticker, date, quantity, price, brokerage);
+                        tradeId = await service.BuyAsync(ticker, date, quantity, price, brokerage);
                     }
                     else
                     {
-                        tradeId = service.Sell(ticker, date, quantity, price, brokerage);
+                        tradeId = await service.SellAsync(ticker, date, quantity, price, brokerage);
                     }
 
                     results.Add(new ImportResult(row, true, tradeId, null));

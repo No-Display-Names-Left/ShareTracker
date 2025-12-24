@@ -108,7 +108,7 @@ public partial class ImportDialog : Window
         Close(false);
     }
 
-    private void Ok_Click(object? sender, RoutedEventArgs e)
+        private async void Ok_Click(object? sender, RoutedEventArgs e)
     {
         // persist preview using the provided service or application's service
         var svc = _service ?? CreateTempService();
@@ -130,8 +130,8 @@ public partial class ImportDialog : Window
             var r = item.Vm;
             var dt = item.Parsed.GetValueOrDefault();
             var side = r.Side.ToUpperInvariant();
-            if (side == "BUY") svc.Buy(r.Ticker, dt, r.Quantity, r.Price, 0m);
-            else svc.Sell(r.Ticker, dt, r.Quantity, r.Price, 0m);
+            if (side == "BUY") await svc.BuyAsync(r.Ticker, dt, r.Quantity, r.Price, 0m).ConfigureAwait(false);
+            else await svc.SellAsync(r.Ticker, dt, r.Quantity, r.Price, 0m).ConfigureAwait(false);
         }
         Close(true);
     }

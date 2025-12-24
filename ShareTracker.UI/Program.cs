@@ -37,8 +37,8 @@ namespace ShareTracker.UI
                     // Make configuration available
                     services.AddSingleton<IConfiguration>(ctx.Configuration);
 
-                    // Register repository using configured connection string
-                    services.AddSingleton<Repository>(sp =>
+                    // Register repository using configured connection string (as interface)
+                    services.AddSingleton<IRepository>(sp =>
                     {
                         var cfg = sp.GetRequiredService<IConfiguration>();
                         var cs = cfg.GetValue<string>("ConnectionStrings:Default") ?? "Data Source=sharetracker.db";
@@ -50,10 +50,10 @@ namespace ShareTracker.UI
                     services.AddSingleton<IPriceProvider, YahooFinanceApiProvider>();
                     services.AddSingleton<ShareService>(sp =>
                     {
-                        var repo = sp.GetRequiredService<Repository>();
+                        var repo = sp.GetRequiredService<IRepository>();
                         var logger = sp.GetRequiredService<ILogger<ShareService>>();
                         var provider = sp.GetService<IPriceProvider>();
-                        return new ShareService(repo, logger, provider);
+                        return new ShareService((Repository)repo, logger, provider);
                     });
                 })
                 .Build();

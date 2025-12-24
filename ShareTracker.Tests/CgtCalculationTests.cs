@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging.Abstractions;
 using ShareTracker.Logic;
 using ShareTracker.Data;
 using Xunit;
+using System.Threading.Tasks;
 
 namespace ShareTracker.Tests;
 
@@ -25,7 +26,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void CgtDiscount_HeldExactly366Days_QualifiesFor50PercentDiscount()
+    public async Task CgtDiscount_HeldExactly366Days_QualifiesFor50PercentDiscount()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -36,8 +37,8 @@ public class CgtCalculationTests
         var sellDate = buyDate.AddDays(366); // Exactly 366 days
 
         // Act
-        svc.Buy("BHP", buyDate, 100, 40m, 20m);
-        svc.Sell("BHP", sellDate, 100, 50m, 20m);
+        await svc.BuyAsync("BHP", buyDate, 100, 40m, 20m);
+        await svc.SellAsync("BHP", sellDate, 100, 50m, 20m);
 
         var summary = svc.GetRealizedPnlSummary("BHP");
         var allocations = svc.GetAllocationsAudit("BHP");
@@ -55,7 +56,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void CgtDiscount_HeldExactly365Days_DoesNotQualifyForDiscount()
+    public async Task CgtDiscount_HeldExactly365Days_DoesNotQualifyForDiscount()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -66,8 +67,8 @@ public class CgtCalculationTests
         var sellDate = buyDate.AddDays(365); // Exactly 365 days (not > 365)
 
         // Act
-        svc.Buy("BHP", buyDate, 100, 40m, 20m);
-        svc.Sell("BHP", sellDate, 100, 50m, 20m);
+        await svc.BuyAsync("BHP", buyDate, 100, 40m, 20m);
+        await svc.SellAsync("BHP", sellDate, 100, 50m, 20m);
 
         var summary = svc.GetRealizedPnlSummary("BHP");
         var allocations = svc.GetAllocationsAudit("BHP");
@@ -81,7 +82,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void FiscalYear2024_25_CalculatesCorrectPnl()
+    public async Task FiscalYear2024_25_CalculatesCorrectPnl()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -93,12 +94,12 @@ public class CgtCalculationTests
         var fyEnd = new DateTime(2025, 6, 30);
 
         // Act - Trades within FY 2024-25
-        svc.Buy("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
-        svc.Sell("BHP", new DateTime(2025, 5, 15), 100, 50m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 5, 15), 100, 50m, 20m);
 
         // Act - Trades outside FY 2024-25
-        svc.Buy("CBA", new DateTime(2023, 6, 1), 50, 100m, 20m);
-        svc.Sell("CBA", new DateTime(2025, 7, 15), 50, 120m, 20m);
+        await svc.BuyAsync("CBA", new DateTime(2023, 6, 1), 50, 100m, 20m);
+        await svc.SellAsync("CBA", new DateTime(2025, 7, 15), 50, 120m, 20m);
 
         var allAllocations = svc.GetAllocationsAudit();
         var fy2425Allocations = allAllocations
@@ -112,7 +113,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void FiscalYearBoundary_SaleOnJune30_IncludedInFiscalYear()
+    public async Task FiscalYearBoundary_SaleOnJune30_IncludedInFiscalYear()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -120,8 +121,8 @@ public class CgtCalculationTests
         var svc = new ShareService(repo, serviceLogger);
 
         // Act - Sale on last day of FY 2024-25
-        svc.Buy("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
-        svc.Sell("BHP", new DateTime(2025, 6, 30), 100, 50m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 6, 30), 100, 50m, 20m);
 
         var fyStart = new DateTime(2024, 7, 1);
         var fyEnd = new DateTime(2025, 6, 30);
@@ -135,7 +136,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void FiscalYearBoundary_SaleOnJuly1_NotIncludedInPreviousFiscalYear()
+    public async Task FiscalYearBoundary_SaleOnJuly1_NotIncludedInPreviousFiscalYear()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -143,8 +144,8 @@ public class CgtCalculationTests
         var svc = new ShareService(repo, serviceLogger);
 
         // Act - Sale on first day of FY 2025-26
-        svc.Buy("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
-        svc.Sell("BHP", new DateTime(2025, 7, 1), 100, 50m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 7, 1), 100, 50m, 20m);
 
         var fy2425Start = new DateTime(2024, 7, 1);
         var fy2425End = new DateTime(2025, 6, 30);
@@ -157,7 +158,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void MultipleSales_DifferentHoldingPeriods_CorrectDiscountCalculation()
+    public async Task MultipleSales_DifferentHoldingPeriods_CorrectDiscountCalculation()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -166,13 +167,13 @@ public class CgtCalculationTests
 
         // Act
         // Lot 1: Held < 365 days (no discount)
-        svc.Buy("BHP", new DateTime(2024, 1, 1), 100, 40m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2024, 1, 1), 100, 40m, 20m);
         
         // Lot 2: Held > 365 days (50% discount)
-        svc.Buy("BHP", new DateTime(2023, 1, 1), 100, 40m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2023, 1, 1), 100, 40m, 20m);
 
         // Sell from both lots (FIFO - oldest first)
-        svc.Sell("BHP", new DateTime(2025, 1, 15), 150, 50m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 1, 15), 150, 50m, 20m);
 
         var summary = svc.GetRealizedPnlSummary("BHP");
         var allocations = svc.GetAllocationsAudit("BHP");
@@ -194,7 +195,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void RealWorldScenario_MultipleTickersDifferentFiscalYears()
+    public async Task RealWorldScenario_MultipleTickersDifferentFiscalYears()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -202,18 +203,18 @@ public class CgtCalculationTests
         var svc = new ShareService(repo, serviceLogger);
 
         // FY 2022-23 transactions
-        svc.Buy("BHP", new DateTime(2022, 7, 1), 518, 42.35m, 19.95m);
-        svc.Buy("CBA", new DateTime(2022, 7, 4), 133, 98.50m, 19.95m);
+        await svc.BuyAsync("BHP", new DateTime(2022, 7, 1), 518, 42.35m, 19.95m);
+        await svc.BuyAsync("CBA", new DateTime(2022, 7, 4), 133, 98.50m, 19.95m);
         
         // FY 2022-23 sale
-        svc.Sell("BHP", new DateTime(2022, 8, 3), 259, 44.20m, 19.95m);
+        await svc.SellAsync("BHP", new DateTime(2022, 8, 3), 259, 44.20m, 19.95m);
 
         // FY 2023-24 sale
-        svc.Sell("CBA", new DateTime(2023, 8, 10), 66, 99.75m, 19.95m);
+        await svc.SellAsync("CBA", new DateTime(2023, 8, 10), 66, 99.75m, 19.95m);
 
         // FY 2024-25 transactions
-        svc.Buy("WBC", new DateTime(2024, 10, 15), 276, 24.75m, 19.95m);
-        svc.Sell("WBC", new DateTime(2025, 8, 17), 138, 25.10m, 19.95m);
+        await svc.BuyAsync("WBC", new DateTime(2024, 10, 15), 276, 24.75m, 19.95m);
+        await svc.SellAsync("WBC", new DateTime(2025, 8, 17), 138, 25.10m, 19.95m);
 
         // Act
         var allAllocations = svc.GetAllocationsAudit();
@@ -251,7 +252,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void CgtLoss_HeldLongTerm_FullLossApplied()
+    public async Task CgtLoss_HeldLongTerm_FullLossApplied()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -259,8 +260,8 @@ public class CgtCalculationTests
         var svc = new ShareService(repo, serviceLogger);
 
         // Act - Buy high, sell low after > 365 days
-        svc.Buy("BHP", new DateTime(2023, 1, 1), 100, 50m, 20m);
-        svc.Sell("BHP", new DateTime(2025, 1, 15), 100, 30m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2023, 1, 1), 100, 50m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 1, 15), 100, 30m, 20m);
 
         var summary = svc.GetRealizedPnlSummary("BHP");
         var allocations = svc.GetAllocationsAudit("BHP");
@@ -280,7 +281,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void CgtMixedPnl_ProfitsAndLosses_CorrectDiscounting()
+    public async Task CgtMixedPnl_ProfitsAndLosses_CorrectDiscounting()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -288,13 +289,13 @@ public class CgtCalculationTests
         var svc = new ShareService(repo, serviceLogger);
 
         // Lot 1: Profit, held > 365 days (50% discount)
-        svc.Buy("BHP", new DateTime(2023, 1, 1), 100, 40m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2023, 1, 1), 100, 40m, 20m);
         
         // Lot 2: Loss, held > 365 days (currently also gets 50% - BUG)
-        svc.Buy("BHP", new DateTime(2023, 2, 1), 100, 60m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2023, 2, 1), 100, 60m, 20m);
 
         // Sell all
-        svc.Sell("BHP", new DateTime(2025, 1, 15), 200, 50m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 1, 15), 200, 50m, 20m);
 
         var summary = svc.GetRealizedPnlSummary("BHP");
         var allocations = svc.GetAllocationsAudit("BHP");
@@ -319,7 +320,7 @@ public class CgtCalculationTests
     }
 
     [Fact]
-    public void FiscalYearReport_AllTickers_GroupedByTicker()
+    public async Task FiscalYearReport_AllTickers_GroupedByTicker()
     {
         // Arrange
         using var repo = CreateRepo();
@@ -327,14 +328,14 @@ public class CgtCalculationTests
         var svc = new ShareService(repo, serviceLogger);
 
         // Multiple tickers, multiple sales
-        svc.Buy("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
-        svc.Buy("CBA", new DateTime(2024, 8, 1), 50, 100m, 20m);
-        svc.Buy("WBC", new DateTime(2024, 8, 1), 200, 25m, 20m);
+        await svc.BuyAsync("BHP", new DateTime(2024, 8, 1), 100, 40m, 20m);
+        await svc.BuyAsync("CBA", new DateTime(2024, 8, 1), 50, 100m, 20m);
+        await svc.BuyAsync("WBC", new DateTime(2024, 8, 1), 200, 25m, 20m);
 
-        svc.Sell("BHP", new DateTime(2025, 5, 1), 50, 45m, 20m);
-        svc.Sell("BHP", new DateTime(2025, 5, 15), 50, 46m, 20m);
-        svc.Sell("CBA", new DateTime(2025, 5, 1), 25, 110m, 20m);
-        svc.Sell("WBC", new DateTime(2025, 5, 1), 100, 26m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 5, 1), 50, 45m, 20m);
+        await svc.SellAsync("BHP", new DateTime(2025, 5, 15), 50, 46m, 20m);
+        await svc.SellAsync("CBA", new DateTime(2025, 5, 1), 25, 110m, 20m);
+        await svc.SellAsync("WBC", new DateTime(2025, 5, 1), 100, 26m, 20m);
 
         // Act
         var fy2425 = svc.GetAllocationsAudit()

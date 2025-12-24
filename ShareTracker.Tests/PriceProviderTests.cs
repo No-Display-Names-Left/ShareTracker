@@ -7,15 +7,15 @@ namespace ShareTracker.Tests
     public class PriceProviderTests
     {
         [Fact]
-        public void EndOfDayPrices_Historical_BHP_WBC_WOW()
+        public async System.Threading.Tasks.Task EndOfDayPrices_Historical_BHP_WBC_WOW()
         {
             // Use a fake provider with known expected end-of-day values for a historical date
             var date = new DateTime(2023, 12, 29);
             var provider = new FakePriceProvider();
 
-            var bhp = provider.GetEndOfDayPriceAsync("BHP", date).GetAwaiter().GetResult();
-            var wbc = provider.GetEndOfDayPriceAsync("WBC", date).GetAwaiter().GetResult();
-            var wow = provider.GetEndOfDayPriceAsync("WOW", date).GetAwaiter().GetResult();
+            var bhp = await provider.GetEndOfDayPriceAsync("BHP", date).ConfigureAwait(true);
+            var wbc = await provider.GetEndOfDayPriceAsync("WBC", date).ConfigureAwait(true);
+            var wow = await provider.GetEndOfDayPriceAsync("WOW", date).ConfigureAwait(true);
 
             // Expected values (example authoritative numbers) - replace with actual historical closes if needed
             Assert.Equal(36.42m, bhp);

@@ -8,11 +8,11 @@ namespace ShareTracker.Logic
 {
     public class ShareService
     {
-        private readonly Repository _repository;
+        private readonly ShareTracker.Data.IRepository _repository;
         private readonly ILogger<ShareService> _logger;
         private readonly IPriceProvider? _priceProvider;
 
-        public ShareService(Repository repository, ILogger<ShareService> logger, IPriceProvider? priceProvider = null)
+        public ShareService(ShareTracker.Data.IRepository repository, ILogger<ShareService> logger, IPriceProvider? priceProvider = null)
         {
             _repository = repository;
             _logger = logger;
@@ -22,35 +22,35 @@ namespace ShareTracker.Logic
         public void EnsureDatabase() => _repository.Initialize();
 
         // Buy: create trade then create lot
-        public int Buy(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m)
+        public async Task<int> BuyAsync(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m, System.Threading.CancellationToken cancellationToken = default)
         {
-            var assetId = _repository.GetAssetIdByTicker(ticker) ?? _repository.CreateAsset(ticker, null);
-            var tradeId = _repository.CreateTrade(assetId, "BUY", date, quantity, priceAud, brokerageAud);
-            _repository.CreateLot(assetId, tradeId, date, quantity);
+            var assetId = await _repository.GetAssetIdByTickerAsync(ticker, cancellationToken).ConfigureAwait(false) ?? await _repository.CreateAssetAsync(ticker, null, cancellationToken).ConfigureAwait(false);
+            var tradeId = await _repository.CreateTradeAsync(assetId, "BUY", date, quantity, priceAud, brokerageAud, cancellationToken).ConfigureAwait(false);
+            await _repository.CreateLotAsync(assetId, tradeId, date, quantity, cancellationToken).ConfigureAwait(false);
             return tradeId;
         }
 
         // Sell: create trade, then allocate FIFO from lots. Throws InvalidOperationException on oversell.
-        public int Sell(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m)
+        public async Task<int> SellAsync(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m, System.Threading.CancellationToken cancellationToken = default)
         {
-            var assetId = _repository.GetAssetIdByTicker(ticker) ?? throw new InvalidOperationException("Unknown asset");
-            var available = _repository.GetAvailableQuantity(assetId);
+            var assetId = await _repository.GetAssetIdByTickerAsync(ticker, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException("Unknown asset");
+            var available = await _repository.GetAvailableQuantityAsync(assetId, cancellationToken).ConfigureAwait(false);
             if (quantity > available)
                 throw new InvalidOperationException($"Insufficient quantity to sell under FIFO (available: {available}).");
 
             try
             {
                 _repository.BeginTransaction();
-                var sellTxnId = _repository.CreateTrade(assetId, "SELL", date, quantity, priceAud, brokerageAud);
+                var sellTxnId = await _repository.CreateTradeAsync(assetId, "SELL", date, quantity, priceAud, brokerageAud, cancellationToken).ConfigureAwait(false);
 
                 var remaining = quantity;
-                var lots = _repository.GetOpenLots(assetId);
+                var lots = await _repository.GetOpenLotsAsync(assetId, cancellationToken).ConfigureAwait(false);
                 foreach (var lot in lots)
                 {
                     if (remaining <= 0) break;
                     var take = Math.Min(remaining, lot.QtyOpen);
-                    _repository.CreateAllocation(sellTxnId, lot.Id, take);
-                    _repository.UpdateLotQtyOpen(lot.Id, lot.QtyOpen - take);
+                    await _repository.CreateAllocationAsync(sellTxnId, lot.Id, take, cancellationToken).ConfigureAwait(false);
+                    await _repository.UpdateLotQtyOpenAsync(lot.Id, lot.QtyOpen - take, cancellationToken).ConfigureAwait(false);
                     remaining -= take;
                 }
 
@@ -66,13 +66,10 @@ namespace ShareTracker.Logic
 
         public List<(TradeDto trade, string ticker)> GetTradesWithTickerInRange(DateTime from, DateTime to)
             => _repository.GetTradesWithTickerInRange(from, to);
-        // Keep a temporary sync shim for callers not yet migrated
-        public List<ShareTracker.Data.PortfolioRow> GetPortfolioSummary()
-            => GetPortfolioSummaryAsync().GetAwaiter().GetResult();
-
+        // Remove sync shim; prefer async-first API
         public async Task<List<ShareTracker.Data.PortfolioRow>> GetPortfolioSummaryAsync(System.Threading.CancellationToken cancellationToken = default)
         {
-            var rows = _repository.GetPortfolioSummary();
+            var rows = await _repository.GetPortfolioSummaryAsync(cancellationToken).ConfigureAwait(false);
             if (_priceProvider == null) return rows;
 
             try
@@ -153,7 +150,9 @@ namespace ShareTracker.Logic
         public List<ShareTracker.Data.AllocationDto> GetAllocationsForSellTxn(int sellTxnId)
             => _repository.GetAllocationsForSellTxn(sellTxnId);
 
-        public void DeleteTrade(int tradeId)
-            => _repository.DeleteTradeAndRevertAllocations(tradeId);
+        public Task DeleteTradeAsync(int tradeId, System.Threading.CancellationToken cancellationToken = default)
+            => _repository.DeleteTradeAsync(tradeId, cancellationToken);
+
+        // Keep only the Async methods; callers should use BuyAsync/SellAsync directly.
     }
 }
