@@ -177,7 +177,7 @@ VALUES ($assetid, $buytxnid, $acquireddate, $qtyopen, $qtyinitial); SELECT last_
         {
             using var cmd = _conn.CreateCommand();
         cmd.Transaction = _transaction;
-        cmd.CommandText = @"SELECT l.id, l.acquireddate, l.qtyopen, l.qtyinitial, bt.priceaud, bt.brokerageaud
+        cmd.CommandText = @"SELECT l.id, l.acquireddate, l.qtyopen, l.qtyinitial, bt.priceaud, bt.brokerageaud, bt.quantity
 FROM lot l
 JOIN trade bt ON bt.id = l.buytxnid
 JOIN asset a ON a.id = l.assetid
@@ -193,7 +193,8 @@ ORDER BY l.acquireddate ASC, l.id ASC;";
             var qtyinitial = rdr.GetInt32(3);
             var buyPrice = rdr.GetDecimal(4);
             var buyBrokerage = rdr.GetDecimal(5);
-            decimal costPerShare = buyPrice + (qtyinitial > 0 ? buyBrokerage / qtyinitial : 0m);
+            var buyQuantity = rdr.GetInt32(6);
+            decimal costPerShare = buyPrice + (buyQuantity > 0 ? buyBrokerage / buyQuantity : 0m);
             list.Add(new LotDetailDto(lotId, acquired, qtyopen, qtyinitial, buyPrice, buyBrokerage, costPerShare));
         }
                 _logger.LogDebug("Retrieved {Count} lot details for ticker: {Ticker}", list.Count, ticker);
@@ -230,6 +231,8 @@ WHERE l.qtyopen > 0
 GROUP BY a.ticker
 ORDER BY a.ticker;
 ";
+                // Use trade-level quantity when allocating brokerage to per-share cost
+                cmd.CommandText = cmd.CommandText.Replace("t.brokerageaud * 1.0 / l.qtyinitial", "t.brokerageaud * 1.0 / t.quantity");
 
                 using var rdr = await cmd.ExecuteReaderAsync(cancellationToken).ConfigureAwait(false);
                 while (await rdr.ReadAsync(cancellationToken).ConfigureAwait(false))
@@ -297,6 +300,8 @@ JOIN trade bt ON bt.id = l.buytxnid
 JOIN trade st ON st.id = a.selltxnid
 JOIN asset ar ON ar.id = l.assetid
 WHERE ar.ticker = $ticker;";
+        // Use trade-level quantity when allocating brokerage to per-share cost
+        cmd.CommandText = cmd.CommandText.Replace("bt.brokerageaud * 1.0 / l.qtyinitial", "bt.brokerageaud * 1.0 / bt.quantity");
         cmd.Parameters.AddWithValue("$ticker", ticker);
         var res = cmd.ExecuteScalar();
         return Convert.ToDecimal(res);
@@ -414,6 +419,8 @@ WHERE l.qtyopen > 0
 GROUP BY a.ticker
 ORDER BY a.ticker;
 ";
+        // Use trade-level quantity when allocating brokerage to per-share cost
+        cmd.CommandText = cmd.CommandText.Replace("t.brokerageaud * 1.0 / l.qtyinitial", "t.brokerageaud * 1.0 / t.quantity");
         using var rdr = cmd.ExecuteReader();
         while (rdr.Read())
         {
