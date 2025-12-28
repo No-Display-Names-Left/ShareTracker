@@ -257,9 +257,9 @@ ORDER BY a.ticker;
                     }
                     list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct);
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // ignore price lookup failures for hobby app
+                    _logger.LogWarning(ex, "Price lookup failed for ticker {Ticker}", row.Ticker);
                 }
             }
 

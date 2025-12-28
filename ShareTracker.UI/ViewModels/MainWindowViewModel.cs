@@ -141,9 +141,10 @@ namespace ShareTracker.UI.ViewModels
                 await LoadAllocationsAsync().ConfigureAwait(false);
                 await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => { PopulateFiscalYears(); ApplyFilter(); });
             }
-            catch
+            catch (Exception ex)
             {
-                // ignore
+                Serilog.Log.Warning(ex, "InitializeAsync failed");
+                // ignore but log for diagnostics
             }
         });
 
@@ -176,9 +177,9 @@ namespace ShareTracker.UI.ViewModels
                         }
                     }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // ignore any UI refresh errors
+                    Serilog.Log.Warning(ex, "Error refreshing AllocationAuditWindow rows after import");
                 }
             }
         }
@@ -505,6 +506,7 @@ namespace ShareTracker.UI.ViewModels
             }
             catch (System.Exception ex)
             {
+                Serilog.Log.Error(ex, "Failed to add trade");
                 var info = new ShareTracker.UI.Views.InfoWindow($"Error adding trade: {ex.Message}");
                 await info.ShowDialog(top);
             }
@@ -530,6 +532,7 @@ namespace ShareTracker.UI.ViewModels
                 }
                 catch (Exception ex)
                 {
+                    Serilog.Log.Warning(ex, "Undo failed for trade {TradeId}", entry.TradeId);
                     StatusMessage = $"Undo failed: {ex.Message}";
                     // push back to undo stack to avoid loss
                     _undoStack.Push(entry);
@@ -593,6 +596,7 @@ namespace ShareTracker.UI.ViewModels
                 }
                 catch (Exception ex)
                 {
+                    Serilog.Log.Warning(ex, "Redo failed for trade entry");
                     StatusMessage = $"Redo failed: {ex.Message}";
                     _redoStack.Push(entry);
                 }

@@ -77,8 +77,20 @@ public partial class AllocationAuditWindow : Window
             foreach (var g in groups)
                 await sw.WriteLineAsync(string.Join(",", g.Ticker, g.Gross.ToString("F2"), g.Post.ToString("F2")));
         }
-        catch
+        catch (Exception ex)
         {
+            Serilog.Log.Error(ex, "Error exporting fiscal P&L");
+            // Surface a simple error dialog to the user
+            try
+            {
+                var top = App.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime d ? d.MainWindow : null;
+                var info = new ShareTracker.UI.Views.InfoWindow($"Error exporting fiscal P&L: {ex.Message}");
+                _ = info.ShowDialog(top);
+            }
+            catch
+            {
+                // ignore UI failure
+            }
         }
     }
 

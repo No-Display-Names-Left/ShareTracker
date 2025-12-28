@@ -34,7 +34,9 @@ public partial class LogViewerWindow : Window
             if (Directory.Exists(logDirectory))
             {
                 var logFiles = Directory.GetFiles(logDirectory, "sharetracker-*.log")
-                    .OrderByDescending(f => f)
+                    .Select(f => new FileInfo(f))
+                    .OrderByDescending(fi => fi.LastWriteTimeUtc)
+                    .Select(fi => fi.FullName)
                     .ToList();
 
                 if (logFiles.Count > 0)
@@ -51,7 +53,9 @@ public partial class LogViewerWindow : Window
             if (Directory.Exists(baseLogDirectory))
             {
                 var logFiles = Directory.GetFiles(baseLogDirectory, "sharetracker-*.log")
-                    .OrderByDescending(f => f)
+                    .Select(f => new FileInfo(f))
+                    .OrderByDescending(fi => fi.LastWriteTimeUtc)
+                    .Select(fi => fi.FullName)
                     .ToList();
 
                 if (logFiles.Count > 0)
@@ -69,6 +73,8 @@ public partial class LogViewerWindow : Window
         }
         catch (Exception ex)
         {
+            // Log warning so we can diagnose failures while still showing friendly UI
+            Serilog.Log.Warning(ex, "Failed to load log file list");
             UpdateLogPathDisplay("Error loading log");
             SetLogContent($"Error loading log file: {ex.Message}");
         }
@@ -93,6 +99,7 @@ public partial class LogViewerWindow : Window
         }
         catch (Exception ex)
         {
+            Serilog.Log.Warning(ex, "Failed to read log file {LogFile}", _logFilePath);
             SetLogContent($"Error reading log file: {ex.Message}");
         }
     }

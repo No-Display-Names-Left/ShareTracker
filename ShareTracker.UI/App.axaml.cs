@@ -45,7 +45,7 @@ namespace ShareTracker.UI
                     System.IO.Directory.CreateDirectory(logsPath);
                     var loggerConfig = new Serilog.LoggerConfiguration()
                         .MinimumLevel.Information()
-                        .WriteTo.File(System.IO.Path.Combine(logsPath, "sharetracker-.log"), rollingInterval: Serilog.RollingInterval.Day, retainedFileCountLimit: 30, outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}");
+                        .WriteTo.File(System.IO.Path.Combine(logsPath, "sharetracker-.log"), rollingInterval: Serilog.RollingInterval.Day, retainedFileCountLimit: 30, shared: true, outputTemplate: "[{Timestamp:yyyy-MM-dd HH:mm:ss} {Level:u3}] {Message:lj}{NewLine}{Exception}");
                     Serilog.Log.Logger = loggerConfig.CreateLogger();
                     loggerFactory = Microsoft.Extensions.Logging.LoggerFactory.Create(builder => builder.AddSerilog(Serilog.Log.Logger, dispose: false));
                     AppDomain.CurrentDomain.ProcessExit += (_, __) => Serilog.Log.CloseAndFlush();

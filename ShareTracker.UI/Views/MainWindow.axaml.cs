@@ -15,6 +15,13 @@ namespace ShareTracker.UI.Views
 
         private void OnExitMenu(object? sender, RoutedEventArgs e)
         {
+            try
+            {
+                Serilog.Log.Information("Application exit requested from UI");
+            }
+            catch
+            {
+            }
             Close();
         }
 
