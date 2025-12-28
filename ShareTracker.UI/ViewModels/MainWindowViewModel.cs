@@ -253,7 +253,7 @@ namespace ShareTracker.UI.ViewModels
                 foreach (var r in rowsToShow)
                     Allocations.Add(r);
                 AllocationTotalPnl = rowsToShow.Sum(r => r.RealizedPnl);
-            });
+
             
             // Build summary by ticker
             AllocationSummary.Clear();
@@ -264,8 +264,7 @@ namespace ShareTracker.UI.ViewModels
                     g.Sum(x => x.RealizedPnl),
                     g.Sum(x => x.HoldingDays > 365 ? x.RealizedPnl * 0.5m : x.RealizedPnl)))
                 .OrderBy(s => s.Ticker);
-            await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
-            {
+
                 foreach (var s in groups)
                     AllocationSummary.Add(s);
             });
@@ -478,37 +477,47 @@ namespace ShareTracker.UI.ViewModels
                     await LoadTradesFromServiceAsync().ConfigureAwait(false);
                     await LoadPortfolioAsync().ConfigureAwait(false);
                     await LoadAllocationsAsync().ConfigureAwait(false);
-                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() => ApplyFilter());
 
-                    // push persistent undo entry
-                    _undoStack.Push(new UndoEntry(true, createdId, result, null));
-                    _redoStack.Clear();
-                    UndoCommand.NotifyCanExecuteChanged();
-                    RedoCommand.NotifyCanExecuteChanged();
-
-                    StatusMessage = "Trade added successfully.";
+                    // Marshal all UI updates back to UI thread to avoid invalid thread access
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        ApplyFilter();
+                        // push persistent undo entry
+                        _undoStack.Push(new UndoEntry(true, createdId, result, null));
+                        _redoStack.Clear();
+                        UndoCommand.NotifyCanExecuteChanged();
+                        RedoCommand.NotifyCanExecuteChanged();
+                        StatusMessage = "Trade added successfully.";
+                    });
                 }
                 else
                 {
                     // In-memory mode (designer/sample) - add trade locally and support undo/redo
                     var nextId = Trades.Any() ? Trades.Max(t => t.Id) + 1 : 1;
                     var tvm = new TradeViewModel(nextId, result.Ticker, result.Side, result.Date, result.Quantity, result.Price, result.Brokerage);
-                    Trades.Add(tvm);
-                    ApplyFilter();
-                    var entry = new UndoEntry(false, tvm.Id, null, tvm);
-                    _undoStack.Push(entry);
-                    _inMemoryManager.Push(entry);
-                    UndoCommand.NotifyCanExecuteChanged();
-                    RedoCommand.NotifyCanExecuteChanged();
 
-                    StatusMessage = "Trade added (in-memory). Use Undo to revert.";
+                    await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(() =>
+                    {
+                        Trades.Add(tvm);
+                        ApplyFilter();
+                        var entry = new UndoEntry(false, tvm.Id, null, tvm);
+                        _undoStack.Push(entry);
+                        _inMemoryManager.Push(entry);
+                        UndoCommand.NotifyCanExecuteChanged();
+                        RedoCommand.NotifyCanExecuteChanged();
+                        StatusMessage = "Trade added (in-memory). Use Undo to revert.";
+                    });
                 }
             }
             catch (System.Exception ex)
             {
                 Serilog.Log.Error(ex, "Failed to add trade");
-                var info = new ShareTracker.UI.Views.InfoWindow($"Error adding trade: {ex.Message}");
-                await info.ShowDialog(top);
+                // show error dialog on UI thread
+                await Avalonia.Threading.Dispatcher.UIThread.InvokeAsync(async () =>
+                {
+                    var info = new ShareTracker.UI.Views.InfoWindow($"Error adding trade: {ex.Message}");
+                    await info.ShowDialog(top);
+                });
             }
         }
 
