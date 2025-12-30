@@ -193,17 +193,6 @@ Background="{StaticResource AppBackgroundBrush}">
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
-                                <DataGridTemplateColumn Header="Profit/Loss(%)" Width="140">
-                                    <DataGridTemplateColumn.CellTemplate>
-                                        <DataTemplate>
-                                            <TextBlock Text="{Binding ProfitLossPercent, StringFormat='{}{0:F2}%'}" TextAlignment="Right">
-                                                <TextBlock.Foreground>
-                                                    <Binding Path="ProfitLossPercent" Converter="{StaticResource ProfitLossToBrushConverter}" />
-                                                </TextBlock.Foreground>
-                                            </TextBlock>
-                                        </DataTemplate>
-                                    </DataGridTemplateColumn.CellTemplate>
-                                </DataGridTemplateColumn>
                             <DataGridTemplateColumn Header="Profit/Loss" Width="140">
                                 <DataGridTemplateColumn.CellTemplate>
                                     <DataTemplate>
@@ -221,6 +210,28 @@ Background="{StaticResource AppBackgroundBrush}">
                                         <TextBlock Text="{Binding ProfitLossDrpAmount, StringFormat='{}{0:N2}'}" TextAlignment="Right" FontWeight="SemiBold">
                                             <TextBlock.Foreground>
                                                 <Binding Path="ProfitLossDrpAmount" Converter="{StaticResource ProfitLossToBrushConverter}" />
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Profit/Loss(%)" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ProfitLossPercent, StringFormat='{}{0:F2}%'}" TextAlignment="Right">
+                                            <TextBlock.Foreground>
+                                                <Binding Path="ProfitLossPercent" Converter="{StaticResource ProfitLossToBrushConverter}" />
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Actual P/L (%)" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ProfitLossDrpPercent, StringFormat='{}{0:F2}%'}" TextAlignment="Right" FontWeight="SemiBold">
+                                            <TextBlock.Foreground>
+                                                <Binding Path="ProfitLossDrpPercent" Converter="{StaticResource ProfitLossToBrushConverter}" />
                                             </TextBlock.Foreground>
                                         </TextBlock>
                                     </DataTemplate>

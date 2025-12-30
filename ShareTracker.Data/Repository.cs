@@ -11,7 +11,7 @@ public record AssetDto(int Id, string Ticker, string? Name);
 public record TradeDto(int Id, int AssetId, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud, bool Drp, DateTime CreatedAt);
 public record LotDto(int Id, int AssetId, int BuyTxnId, DateTime AcquiredDate, int QtyOpen, int QtyInitial);
 public record AllocationDto(int Id, int SellTxnId, int LotId, int QtyUsed);
-public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null, decimal? ProfitLossAmount = null, decimal? ProfitLossDrpAmount = null);
+public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null, decimal? ProfitLossAmount = null, decimal? ProfitLossDrpAmount = null, decimal? ProfitLossDrpPercent = null);
 public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare, bool Drp);
 public record AllocationAuditDto(int AllocationId, int SellTxnId, int LotId, int QtyUsed, string Ticker, DateTime BuyDate, DateTime SellDate, decimal BuyPrice, decimal SellPrice, decimal BuyBrokerage, decimal SellBrokerage, decimal CostPerShare, decimal SellBrokerageAllocated, decimal RealizedPnl, int HoldingDays, DateTime CreatedAt);
 
@@ -274,13 +274,20 @@ ORDER BY a.ticker;
                             var qtyIncludeDrp = lots.Sum(l => l.QtyOpen);
                             var costSumExcludeDrp = lots.Where(l => !l.Drp).Sum(l => l.CostPerShare * l.QtyOpen);
                             plDrpAmount = latest.Value * qtyIncludeDrp - costSumExcludeDrp;
+                            // compute percent relative to cost (if cost non-zero)
+                            if (costSumExcludeDrp != 0m)
+                                list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount, plDrpAmount, plDrpAmount / costSumExcludeDrp * 100m);
+                            else
+                                list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount, plDrpAmount, null);
                         }
                         catch (Exception ex)
                         {
                             _logger.LogWarning(ex, "Failed to compute DRP P/L for {Ticker}", row.Ticker);
                         }
                     }
-                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount, plDrpAmount);
+                    // If we didn't already set the row with DRP percent above, set it here copying computed values
+                    if (list[i] == row)
+                        list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount, plDrpAmount, null);
                 }
                 catch (Exception ex)
                 {

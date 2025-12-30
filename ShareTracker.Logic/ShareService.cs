@@ -113,11 +113,23 @@ namespace ShareTracker.Logic
                             _logger.LogWarning(ex, "Failed to recompute DRP P/L for {Ticker} using external price", r.Ticker);
                         }
 
-                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, p, market, pct, plAmount, plDrpAmount);
+                        // compute DRP percent relative to cost (if cost non-zero)
+                        decimal? plDrpPercent = null;
+                        try
+                        {
+                            var lots = _repository.GetLotDetailsByTicker(r.Ticker);
+                            var costSumExcludeDrp = lots.Where(l => !l.Drp).Sum(l => l.CostPerShare * l.QtyOpen);
+                            if (costSumExcludeDrp != 0m) plDrpPercent = plDrpAmount / costSumExcludeDrp * 100m;
+                        }
+                        catch
+                        {
+                            // ignore
+                        }
+                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, p, market, pct, plAmount, plDrpAmount, plDrpPercent);
                     }
                     else
                     {
-                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null, null, r.ProfitLossDrpAmount);
+                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null, null, r.ProfitLossDrpAmount, null);
                     }
                 }
             }
