@@ -1,17 +1,18 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 
 namespace ShareTracker.Data;
 public record AssetDto(int Id, string Ticker, string? Name);
-public record TradeDto(int Id, int AssetId, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud, DateTime CreatedAt);
+public record TradeDto(int Id, int AssetId, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud, bool Drp, DateTime CreatedAt);
 public record LotDto(int Id, int AssetId, int BuyTxnId, DateTime AcquiredDate, int QtyOpen, int QtyInitial);
 public record AllocationDto(int Id, int SellTxnId, int LotId, int QtyUsed);
-public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null, decimal? ProfitLossAmount = null);
-public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare);
+public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null, decimal? ProfitLossAmount = null, decimal? ProfitLossDrpAmount = null);
+public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare, bool Drp);
 public record AllocationAuditDto(int AllocationId, int SellTxnId, int LotId, int QtyUsed, string Ticker, DateTime BuyDate, DateTime SellDate, decimal BuyPrice, decimal SellPrice, decimal BuyBrokerage, decimal SellBrokerage, decimal CostPerShare, decimal SellBrokerageAllocated, decimal RealizedPnl, int HoldingDays, DateTime CreatedAt);
 
 public class Repository : IRepository
@@ -106,18 +107,19 @@ public class Repository : IRepository
         return Convert.ToInt32(res);
     }
 
-    public async Task<int> CreateTradeAsync(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, System.Threading.CancellationToken cancellationToken = default)
+    public async Task<int> CreateTradeAsync(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, bool drp = false, System.Threading.CancellationToken cancellationToken = default)
     {
         using var cmd = _conn.CreateCommand();
         cmd.Transaction = _transaction;
-        cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud) 
-VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud); SELECT last_insert_rowid();";
+        cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud, drp) 
+VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud, $drp); SELECT last_insert_rowid();";
         cmd.Parameters.AddWithValue("$assetid", assetId);
         cmd.Parameters.AddWithValue("$side", side);
         cmd.Parameters.AddWithValue("$tradedate", tradeDate.ToString("yyyy-MM-dd"));
         cmd.Parameters.AddWithValue("$quantity", quantity);
         cmd.Parameters.AddWithValue("$priceaud", priceAud);
         cmd.Parameters.AddWithValue("$brokerageaud", brokerageAud);
+        cmd.Parameters.AddWithValue("$drp", drp ? 1 : 0);
         var idObj = await cmd.ExecuteScalarAsync(cancellationToken).ConfigureAwait(false);
         return Convert.ToInt32(idObj);
     }
@@ -177,7 +179,7 @@ VALUES ($assetid, $buytxnid, $acquireddate, $qtyopen, $qtyinitial); SELECT last_
         {
             using var cmd = _conn.CreateCommand();
         cmd.Transaction = _transaction;
-        cmd.CommandText = @"SELECT l.id, l.acquireddate, l.qtyopen, l.qtyinitial, bt.priceaud, bt.brokerageaud, bt.quantity
+        cmd.CommandText = @"SELECT l.id, l.acquireddate, l.qtyopen, l.qtyinitial, bt.priceaud, bt.brokerageaud, bt.quantity, bt.drp
 FROM lot l
 JOIN trade bt ON bt.id = l.buytxnid
 JOIN asset a ON a.id = l.assetid
@@ -194,8 +196,9 @@ ORDER BY l.acquireddate ASC, l.id ASC;";
             var buyPrice = rdr.GetDecimal(4);
             var buyBrokerage = rdr.GetDecimal(5);
             var buyQuantity = rdr.GetInt32(6);
+            var drpFlag = !rdr.IsDBNull(7) && rdr.GetInt32(7) != 0;
             decimal costPerShare = buyPrice + (buyQuantity > 0 ? buyBrokerage / buyQuantity : 0m);
-            list.Add(new LotDetailDto(lotId, acquired, qtyopen, qtyinitial, buyPrice, buyBrokerage, costPerShare));
+            list.Add(new LotDetailDto(lotId, acquired, qtyopen, qtyinitial, buyPrice, buyBrokerage, costPerShare, drpFlag));
         }
                 _logger.LogDebug("Retrieved {Count} lot details for ticker: {Ticker}", list.Count, ticker);
                 return list;
@@ -254,13 +257,30 @@ ORDER BY a.ticker;
                     decimal? market = null;
                     decimal? pct = null;
                     decimal? plAmount = null;
+                    decimal? plDrpAmount = null;
                     if (latest.HasValue)
                     {
                         market = latest.Value * row.QtyOpen;
                         if (row.AvgPrice > 0) pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
                         plAmount = (latest.Value - row.AvgPrice) * row.QtyOpen;
+
+                        // compute DRP P/L per requested formula:
+                        // SUM(current price * quantity1) - SUM(lot cost * quantity2)
+                        // where quantity1 includes trades marked DRP and quantity2 excludes DRP trades
+                        try
+                        {
+                            var lots = GetLotDetailsByTicker(row.Ticker);
+                            // include all lots in the quantity sum because DRP lots are effectively free
+                            var qtyIncludeDrp = lots.Sum(l => l.QtyOpen);
+                            var costSumExcludeDrp = lots.Where(l => !l.Drp).Sum(l => l.CostPerShare * l.QtyOpen);
+                            plDrpAmount = latest.Value * qtyIncludeDrp - costSumExcludeDrp;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Failed to compute DRP P/L for {Ticker}", row.Ticker);
+                        }
                     }
-                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount);
+                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount, plDrpAmount);
                 }
                 catch (Exception ex)
                 {
@@ -441,14 +461,30 @@ ORDER BY a.ticker;
                 var latest = GetLatestPriceForTicker(row.Ticker);
                 decimal? market = null;
                 decimal? pct = null;
+                decimal? plAmount = null;
+                decimal? plDrpAmount = null;
+
                 if (latest.HasValue)
                 {
                     market = latest.Value * row.QtyOpen;
-                    if (row.AvgPrice > 0) pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
+                    if (row.AvgPrice > 0) 
+                        pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
+
+                    plAmount = (latest.Value - row.AvgPrice) * row.QtyOpen;
+                    try
+                    {
+                        var lots = GetLotDetailsByTicker(row.Ticker);
+                        // include all lots in the quantity sum because DRP lots are effectively free
+                        var totalQuantity = lots.Sum(l => l.QtyOpen);
+                        var costSumExcludeDrp = lots.Where(l => !l.Drp).Sum(l => l.CostPerShare * l.QtyOpen);
+                        plDrpAmount = latest.Value * totalQuantity - costSumExcludeDrp;
+                    }
+                    catch
+                    {
+                        // ignore
+                    }
                 }
-                    decimal? plAmount = null;
-                    if (latest.HasValue) plAmount = (latest.Value - row.AvgPrice) * row.QtyOpen;
-                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount);
+                list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount, plDrpAmount);
             }
             catch
             {
@@ -480,6 +516,7 @@ CREATE TABLE IF NOT EXISTS trade (
     quantity INTEGER NOT NULL CHECK (quantity > 0),
     priceaud NUMERIC NOT NULL CHECK (priceaud > 0),
     brokerageaud NUMERIC NOT NULL DEFAULT 0 CHECK (brokerageaud >= 0),
+    drp INTEGER NOT NULL DEFAULT 0 CHECK (drp IN (0,1) AND (brokerageaud <= 0 OR drp = 0)),
     createdat DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
@@ -503,6 +540,90 @@ CREATE TABLE IF NOT EXISTS allocation (
 
         cmd.Transaction = _transaction;
         cmd.ExecuteNonQuery();
+
+        // Migrate existing database: ensure 'drp' column exists and enforce constraint via triggers
+        try
+        {
+            using var check = _conn.CreateCommand();
+            check.CommandText = "PRAGMA table_info('trade');";
+            check.Transaction = _transaction;
+            bool hasDrp = false;
+            using (var rdr = check.ExecuteReader())
+            {
+                while (rdr.Read())
+                {
+                    var colName = rdr.IsDBNull(1) ? null : rdr.GetString(1);
+                    if (string.Equals(colName, "drp", StringComparison.OrdinalIgnoreCase))
+                    {
+                        hasDrp = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!hasDrp)
+            {
+                _logger.LogInformation("Migrating database: adding 'drp' column to trade table and creating enforcement triggers");
+                using var alter = _conn.CreateCommand();
+                alter.Transaction = _transaction;
+                // Add the drp column with default 0 (false)
+                alter.CommandText = "ALTER TABLE trade ADD COLUMN drp INTEGER NOT NULL DEFAULT 0;";
+                alter.ExecuteNonQuery();
+
+                // Safety fix: ensure any existing rows with brokerage > 0 have drp = 0
+                alter.CommandText = "UPDATE trade SET drp = 0 WHERE brokerageaud > 0 AND (drp IS NULL OR drp != 0);";
+                var updated = alter.ExecuteNonQuery();
+                if (updated > 0)
+                    _logger.LogInformation("Migration: reset {Count} trade.drp rows to 0 because brokerage > 0", updated);
+
+                // Create triggers to enforce: if brokerageaud > 0 then drp must be 0
+                alter.CommandText = @"
+CREATE TRIGGER IF NOT EXISTS trg_trade_enforce_drp_insert
+BEFORE INSERT ON trade
+BEGIN
+  SELECT CASE WHEN NEW.brokerageaud > 0 AND (NEW.drp IS NOT NULL AND NEW.drp != 0) THEN RAISE(ABORT, 'DRP cannot be true when brokerage > 0') END;
+END;";
+                alter.ExecuteNonQuery();
+
+                alter.CommandText = @"
+CREATE TRIGGER IF NOT EXISTS trg_trade_enforce_drp_update
+BEFORE UPDATE ON trade
+BEGIN
+  SELECT CASE WHEN NEW.brokerageaud > 0 AND (NEW.drp IS NOT NULL AND NEW.drp != 0) THEN RAISE(ABORT, 'DRP cannot be true when brokerage > 0') END;
+END;";
+                alter.ExecuteNonQuery();
+            }
+            else
+            {
+                // Ensure triggers exist for safety even if column already present
+                using var trig = _conn.CreateCommand();
+                trig.Transaction = _transaction;
+                // Safety fix even if column exists: reset any rows where brokerage > 0 and drp != 0
+                trig.CommandText = "UPDATE trade SET drp = 0 WHERE brokerageaud > 0 AND (drp IS NULL OR drp != 0);";
+                var updatedExisting = trig.ExecuteNonQuery();
+                if (updatedExisting > 0)
+                    _logger.LogInformation("Migration: reset {Count} existing trade.drp rows to 0 because brokerage > 0", updatedExisting);
+                trig.CommandText = @"
+CREATE TRIGGER IF NOT EXISTS trg_trade_enforce_drp_insert
+BEFORE INSERT ON trade
+BEGIN
+  SELECT CASE WHEN NEW.brokerageaud > 0 AND (NEW.drp IS NOT NULL AND NEW.drp != 0) THEN RAISE(ABORT, 'DRP cannot be true when brokerage > 0') END;
+END;";
+                trig.ExecuteNonQuery();
+                trig.CommandText = @"
+CREATE TRIGGER IF NOT EXISTS trg_trade_enforce_drp_update
+BEFORE UPDATE ON trade
+BEGIN
+  SELECT CASE WHEN NEW.brokerageaud > 0 AND (NEW.drp IS NOT NULL AND NEW.drp != 0) THEN RAISE(ABORT, 'DRP cannot be true when brokerage > 0') END;
+END;";
+                trig.ExecuteNonQuery();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Failed to run migration for 'drp' column/triggers; continuing");
+        }
+
         _logger.LogInformation("Database schema initialized successfully");
         }
         catch (Exception ex)
@@ -607,7 +728,7 @@ CREATE TABLE IF NOT EXISTS allocation (
         return new AssetDto(rdr.GetInt32(0), rdr.GetString(1), name);
     }
 
-    public int CreateTrade(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud)
+    public int CreateTrade(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, bool drp = false)
     {
         _logger.LogInformation("Creating trade: AssetId={AssetId}, Side={Side}, Date={TradeDate}, Qty={Quantity}, Price={Price}, Brokerage={Brokerage}", 
             assetId, side, tradeDate, quantity, priceAud, brokerageAud);
@@ -615,14 +736,15 @@ CREATE TABLE IF NOT EXISTS allocation (
         {
             using var cmd = _conn.CreateCommand();
             cmd.Transaction = _transaction;
-            cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud) 
-VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud); SELECT last_insert_rowid();";
+            cmd.CommandText = @"INSERT INTO trade (assetid, side, tradedate, quantity, priceaud, brokerageaud, drp) 
+VALUES ($assetid, $side, $tradedate, $quantity, $priceaud, $brokerageaud, $drp); SELECT last_insert_rowid();";
             cmd.Parameters.AddWithValue("$assetid", assetId);
             cmd.Parameters.AddWithValue("$side", side);
             cmd.Parameters.AddWithValue("$tradedate", tradeDate.ToString("yyyy-MM-dd"));
             cmd.Parameters.AddWithValue("$quantity", quantity);
             cmd.Parameters.AddWithValue("$priceaud", priceAud);
             cmd.Parameters.AddWithValue("$brokerageaud", brokerageAud);
+            cmd.Parameters.AddWithValue("$drp", drp ? 1 : 0);
             var id = (long)cmd.ExecuteScalar()!;
             _logger.LogInformation("Trade created successfully: TradeId={TradeId}, Side={Side}", id, side);
             return (int)id;
@@ -718,15 +840,16 @@ VALUES ($assetid, $buytxnid, $acquireddate, $qtyopen, $qtyinitial); SELECT last_
         var list = new List<TradeDto>();
         using var cmd = _conn.CreateCommand();
         cmd.Transaction = _transaction;
-        cmd.CommandText = @"SELECT id, assetid, side, tradedate, quantity, priceaud, brokerageaud, createdat 
+        cmd.CommandText = @"SELECT id, assetid, side, tradedate, quantity, priceaud, brokerageaud, drp, createdat 
 FROM trade WHERE tradedate >= $from AND tradedate <= $to ORDER BY tradedate ASC;";
         cmd.Parameters.AddWithValue("$from", from.ToString("yyyy-MM-dd"));
         cmd.Parameters.AddWithValue("$to", to.ToString("yyyy-MM-dd"));
         using var rdr = cmd.ExecuteReader();
         while (rdr.Read())
         {
-            var created = rdr.IsDBNull(7) ? DateTime.UtcNow : DateTime.Parse(rdr.GetString(7));
-            list.Add(new TradeDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetString(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetDecimal(5), rdr.GetDecimal(6), created));
+            var created = rdr.IsDBNull(8) ? DateTime.UtcNow : DateTime.Parse(rdr.GetString(8));
+            var drp = !rdr.IsDBNull(7) && rdr.GetInt32(7) != 0;
+            list.Add(new TradeDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetString(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetDecimal(5), rdr.GetDecimal(6), drp, created));
         }
         return list;
     }
@@ -736,7 +859,7 @@ FROM trade WHERE tradedate >= $from AND tradedate <= $to ORDER BY tradedate ASC;
         var list = new List<(TradeDto, string)>();
         using var cmd = _conn.CreateCommand();
         cmd.Transaction = _transaction;
-        cmd.CommandText = @"SELECT t.id, t.assetid, t.side, t.tradedate, t.quantity, t.priceaud, t.brokerageaud, t.createdat, a.ticker 
+        cmd.CommandText = @"SELECT t.id, t.assetid, t.side, t.tradedate, t.quantity, t.priceaud, t.brokerageaud, t.drp, t.createdat, a.ticker 
 FROM trade t JOIN asset a ON a.id = t.assetid 
 WHERE t.tradedate >= $from AND t.tradedate <= $to ORDER BY t.tradedate ASC;";
         cmd.Parameters.AddWithValue("$from", from.ToString("yyyy-MM-dd"));
@@ -744,9 +867,10 @@ WHERE t.tradedate >= $from AND t.tradedate <= $to ORDER BY t.tradedate ASC;";
         using var rdr = cmd.ExecuteReader();
         while (rdr.Read())
         {
-            var created = rdr.IsDBNull(7) ? DateTime.UtcNow : DateTime.Parse(rdr.GetString(7));
-            var trade = new TradeDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetString(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetDecimal(5), rdr.GetDecimal(6), created);
-            var ticker = rdr.GetString(8);
+            var created = rdr.IsDBNull(8) ? DateTime.UtcNow : DateTime.Parse(rdr.GetString(8));
+            var drp = !rdr.IsDBNull(7) && rdr.GetInt32(7) != 0;
+            var trade = new TradeDto(rdr.GetInt32(0), rdr.GetInt32(1), rdr.GetString(2), DateTime.Parse(rdr.GetString(3)), rdr.GetInt32(4), rdr.GetDecimal(5), rdr.GetDecimal(6), drp, created);
+            var ticker = rdr.GetString(9);
             list.Add((trade, ticker));
         }
         return list;

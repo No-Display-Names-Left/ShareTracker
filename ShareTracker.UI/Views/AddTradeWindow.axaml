@@ -4,13 +4,13 @@ xmlns:sys="clr-namespace:System;assembly=System.Runtime"
 x:Class="ShareTracker.UI.Views.AddTradeWindow"
 Title="Add Trade"
 Icon="/Assets/avalonia-logo.ico"
-Width="500" Height="440"
+Width="500" Height="480"
 CanResize="false"
 Background="{StaticResource AppBackgroundBrush}">
-  <Grid Margin="20" RowDefinitions="*,Auto">
+  <Grid Margin="20" RowDefinitions="*,Auto,Auto">
     <!-- Form fields in styled border -->
     <Border Grid.Row="0" Classes="card">
-      <Grid RowDefinitions="Auto,16,Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto" 
+      <Grid RowDefinitions="Auto,16,Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto,12,Auto" 
             ColumnDefinitions="140,*">
         
         <!-- Header spanning both columns -->
@@ -81,7 +81,14 @@ Background="{StaticResource AppBackgroundBrush}">
         <TextBlock Text="Brokerage (AUD):" VerticalAlignment="Center" Grid.Row="12" Grid.Column="0"/>
         <TextBox Grid.Row="12" Grid.Column="1" 
                  Text="{Binding Brokerage, Mode=TwoWay}" 
+                 IsEnabled="{Binding BrokerageEditable, Mode=TwoWay}"
                  HorizontalAlignment="Stretch"/>
+
+        <!-- Row 14: DRP checkbox -->
+        <TextBlock Text="DRP:" VerticalAlignment="Center" Grid.Row="14" Grid.Column="0"/>
+        <CheckBox Grid.Row="14" Grid.Column="1"
+                  IsChecked="{Binding Drp, Mode=TwoWay}"
+                  Content="Enable DRP (zero brokerage)"/>
       </Grid>
     </Border>
 

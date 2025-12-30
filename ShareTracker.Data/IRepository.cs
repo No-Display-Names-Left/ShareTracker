@@ -34,8 +34,8 @@ public interface IRepository : IDisposable
     int? GetAssetIdByTicker(string ticker);
     Task<int?> GetAssetIdByTickerAsync(string ticker, System.Threading.CancellationToken cancellationToken = default);
     AssetDto? GetAssetById(int id);
-    int CreateTrade(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud);
-    Task<int> CreateTradeAsync(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, System.Threading.CancellationToken cancellationToken = default);
+    int CreateTrade(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, bool drp = false);
+    Task<int> CreateTradeAsync(int assetId, string side, DateTime tradeDate, int quantity, decimal priceAud, decimal brokerageAud, bool drp = false, System.Threading.CancellationToken cancellationToken = default);
     int CreateLot(int assetId, int buyTxnId, DateTime acquiredDate, int qtyInitial);
     Task<int> CreateLotAsync(int assetId, int buyTxnId, DateTime acquiredDate, int qtyInitial, System.Threading.CancellationToken cancellationToken = default);
     List<LotDto> GetOpenLots(int assetId);

@@ -477,8 +477,8 @@ namespace ShareTracker.UI.ViewModels
                 if (_service != null)
                 {
                     int createdId;
-                    if (result.Side == "BUY") createdId = await _service.BuyAsync(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage).ConfigureAwait(false);
-                    else createdId = await _service.SellAsync(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage).ConfigureAwait(false);
+                    if (result.Side == "BUY") createdId = await _service.BuyAsync(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage, result.Drp).ConfigureAwait(false);
+                    else createdId = await _service.SellAsync(result.Ticker, result.Date, result.Quantity, result.Price, result.Brokerage, result.Drp).ConfigureAwait(false);
 
                     await LoadTradesFromServiceAsync().ConfigureAwait(false);
                     await LoadPortfolioAsync().ConfigureAwait(false);

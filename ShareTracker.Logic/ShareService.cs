@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using ShareTracker.Data;
@@ -22,16 +23,16 @@ namespace ShareTracker.Logic
         public void EnsureDatabase() => _repository.Initialize();
 
         // Buy: create trade then create lot
-        public async Task<int> BuyAsync(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<int> BuyAsync(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m, bool drp = false, System.Threading.CancellationToken cancellationToken = default)
         {
             var assetId = await _repository.GetAssetIdByTickerAsync(ticker, cancellationToken).ConfigureAwait(false) ?? await _repository.CreateAssetAsync(ticker, null, cancellationToken).ConfigureAwait(false);
-            var tradeId = await _repository.CreateTradeAsync(assetId, "BUY", date, quantity, priceAud, brokerageAud, cancellationToken).ConfigureAwait(false);
+            var tradeId = await _repository.CreateTradeAsync(assetId, "BUY", date, quantity, priceAud, brokerageAud, drp, cancellationToken).ConfigureAwait(false);
             await _repository.CreateLotAsync(assetId, tradeId, date, quantity, cancellationToken).ConfigureAwait(false);
             return tradeId;
         }
 
         // Sell: create trade, then allocate FIFO from lots. Throws InvalidOperationException on oversell.
-        public async Task<int> SellAsync(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m, System.Threading.CancellationToken cancellationToken = default)
+        public async Task<int> SellAsync(string ticker, DateTime date, int quantity, decimal priceAud, decimal brokerageAud = 29.95m, bool drp = false, System.Threading.CancellationToken cancellationToken = default)
         {
             var assetId = await _repository.GetAssetIdByTickerAsync(ticker, cancellationToken).ConfigureAwait(false) ?? throw new InvalidOperationException("Unknown asset");
             var available = await _repository.GetAvailableQuantityAsync(assetId, cancellationToken).ConfigureAwait(false);
@@ -41,7 +42,7 @@ namespace ShareTracker.Logic
             try
             {
                 _repository.BeginTransaction();
-                var sellTxnId = await _repository.CreateTradeAsync(assetId, "SELL", date, quantity, priceAud, brokerageAud, cancellationToken).ConfigureAwait(false);
+                var sellTxnId = await _repository.CreateTradeAsync(assetId, "SELL", date, quantity, priceAud, brokerageAud, drp, cancellationToken).ConfigureAwait(false);
 
                 var remaining = quantity;
                 var lots = await _repository.GetOpenLotsAsync(assetId, cancellationToken).ConfigureAwait(false);
@@ -97,11 +98,26 @@ namespace ShareTracker.Logic
                         decimal? pct = null;
                         if (r.AvgPrice > 0) pct = (p.Value - r.AvgPrice) / r.AvgPrice * 100m;
                         decimal? plAmount = (p.Value - r.AvgPrice) * r.QtyOpen;
-                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, p, market, pct, plAmount);
+
+                        // Recompute DRP P/L using external price provider so it updates when prices change
+                        decimal? plDrpAmount = r.ProfitLossDrpAmount;
+                        try
+                        {
+                            var lots = _repository.GetLotDetailsByTicker(r.Ticker);
+                            var qtyInclude = lots.Sum(l => l.QtyOpen);
+                            var costSumExcludeDrp = lots.Where(l => !l.Drp).Sum(l => l.CostPerShare * l.QtyOpen);
+                            plDrpAmount = p.Value * qtyInclude - costSumExcludeDrp;
+                        }
+                        catch (Exception ex)
+                        {
+                            _logger.LogWarning(ex, "Failed to recompute DRP P/L for {Ticker} using external price", r.Ticker);
+                        }
+
+                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, p, market, pct, plAmount, plDrpAmount);
                     }
                     else
                     {
-                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null, null);
+                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null, null, r.ProfitLossDrpAmount);
                     }
                 }
             }
@@ -111,7 +127,7 @@ namespace ShareTracker.Logic
                 for (int i = 0; i < rows.Count; i++)
                 {
                     var r = rows[i];
-                    rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null);
+                    rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null, null, r.ProfitLossDrpAmount);
                 }
             }
 

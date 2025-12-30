@@ -215,6 +215,17 @@ Background="{StaticResource AppBackgroundBrush}">
                                     </DataTemplate>
                                 </DataGridTemplateColumn.CellTemplate>
                             </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Actual P/L" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ProfitLossDrpAmount, StringFormat='{}{0:N2}'}" TextAlignment="Right" FontWeight="SemiBold">
+                                            <TextBlock.Foreground>
+                                                <Binding Path="ProfitLossDrpAmount" Converter="{StaticResource ProfitLossToBrushConverter}" />
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

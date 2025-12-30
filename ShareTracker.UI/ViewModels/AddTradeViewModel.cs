@@ -36,6 +36,12 @@ public partial class AddTradeViewModel : ObservableObject
     [ObservableProperty]
     private string brokerage = "29.95";
 
+    [ObservableProperty]
+    private bool drp = true;
+
+    [ObservableProperty]
+    private bool brokerageEditable = false;
+
     public IRelayCommand? OkCommand { get; set; }
     public IRelayCommand? CancelCommand { get; set; }
 
@@ -43,6 +49,11 @@ public partial class AddTradeViewModel : ObservableObject
     {
         OkCommand = null;
         CancelCommand = null;
+
+        // initialize defaults per new DRP behavior: DRP enabled -> brokerage 0.00 and not editable
+        Drp = true;
+        Brokerage = "0.00";
+        BrokerageEditable = false;
     }
 
     public AddTradeResult? CreateResult()
@@ -79,7 +90,7 @@ public partial class AddTradeViewModel : ObservableObject
         if (!valid) return null;
         // get date component from nullable DateTimeOffset
         var dt = TradeDate.HasValue ? TradeDate.Value.DateTime.Date : DateTime.Today;
-        return new AddTradeResult(Ticker.Trim(), Side, dt, q, p, b);
+        return new AddTradeResult(Ticker.Trim(), Side, dt, q, p, b, Drp);
     }
 
     partial void OnSideChanged(string value)
@@ -87,6 +98,22 @@ public partial class AddTradeViewModel : ObservableObject
         // notify computed property changed
         OnPropertyChanged(nameof(CanAddTicker));
     }
+
+    partial void OnDrpChanged(bool value)
+    {
+        // when DRP enabled, default brokerage to 0.00 and make non-editable
+        if (value)
+        {
+            Brokerage = "0.00";
+            BrokerageEditable = false;
+        }
+        else
+        {
+            // when DRP disabled, default brokerage to 4.95 but allow editing
+            Brokerage = "4.95";
+            BrokerageEditable = true;
+        }
+    }
 }
 
-public record AddTradeResult(string Ticker, string Side, DateTime Date, int Quantity, decimal Price, decimal Brokerage);
+public record AddTradeResult(string Ticker, string Side, DateTime Date, int Quantity, decimal Price, decimal Brokerage, bool Drp);

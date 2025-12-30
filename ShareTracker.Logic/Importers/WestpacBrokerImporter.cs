@@ -163,11 +163,11 @@ namespace ShareTracker.Logic
                     int tradeId;
                     if (sideChar == "B")
                     {
-                        tradeId = await service.BuyAsync(ticker, date, qty, price, defaultBrokerage, System.Threading.CancellationToken.None).ConfigureAwait(false);
+                        tradeId = await service.BuyAsync(ticker, date, qty, price, defaultBrokerage).ConfigureAwait(false);
                     }
                     else
                     {
-                        tradeId = await service.SellAsync(ticker, date, qty, price, defaultBrokerage, System.Threading.CancellationToken.None).ConfigureAwait(false);
+                        tradeId = await service.SellAsync(ticker, date, qty, price, defaultBrokerage).ConfigureAwait(false);
                     }
 
                     results.Add(new ImportResult(row, true, tradeId, null));
