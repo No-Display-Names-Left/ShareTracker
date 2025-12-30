@@ -10,7 +10,7 @@ public record AssetDto(int Id, string Ticker, string? Name);
 public record TradeDto(int Id, int AssetId, string Side, DateTime TradeDate, int Quantity, decimal PriceAud, decimal BrokerageAud, DateTime CreatedAt);
 public record LotDto(int Id, int AssetId, int BuyTxnId, DateTime AcquiredDate, int QtyOpen, int QtyInitial);
 public record AllocationDto(int Id, int SellTxnId, int LotId, int QtyUsed);
-public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null);
+public record PortfolioRow(string Ticker, int QtyOpen, decimal AvgPrice, decimal? LastPrice = null, decimal? MarketValue = null, decimal? ProfitLossPercent = null, decimal? ProfitLossAmount = null);
 public record LotDetailDto(int LotId, DateTime AcquiredDate, int QtyOpen, int QtyInitial, decimal BuyPrice, decimal BuyBrokerage, decimal CostPerShare);
 public record AllocationAuditDto(int AllocationId, int SellTxnId, int LotId, int QtyUsed, string Ticker, DateTime BuyDate, DateTime SellDate, decimal BuyPrice, decimal SellPrice, decimal BuyBrokerage, decimal SellBrokerage, decimal CostPerShare, decimal SellBrokerageAllocated, decimal RealizedPnl, int HoldingDays, DateTime CreatedAt);
 
@@ -253,12 +253,14 @@ ORDER BY a.ticker;
                     var latest = await GetLatestPriceForTickerAsync(row.Ticker, cancellationToken).ConfigureAwait(false);
                     decimal? market = null;
                     decimal? pct = null;
+                    decimal? plAmount = null;
                     if (latest.HasValue)
                     {
                         market = latest.Value * row.QtyOpen;
                         if (row.AvgPrice > 0) pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
+                        plAmount = (latest.Value - row.AvgPrice) * row.QtyOpen;
                     }
-                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct);
+                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount);
                 }
                 catch (Exception ex)
                 {
@@ -433,7 +435,7 @@ ORDER BY a.ticker;
         // Enrich with latest price and market value (qty * latest)
         for (int i = 0; i < list.Count; i++)
         {
-            var row = list[i];
+                var row = list[i];
             try
             {
                 var latest = GetLatestPriceForTicker(row.Ticker);
@@ -444,7 +446,9 @@ ORDER BY a.ticker;
                     market = latest.Value * row.QtyOpen;
                     if (row.AvgPrice > 0) pct = (latest.Value - row.AvgPrice) / row.AvgPrice * 100m;
                 }
-                list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct);
+                    decimal? plAmount = null;
+                    if (latest.HasValue) plAmount = (latest.Value - row.AvgPrice) * row.QtyOpen;
+                    list[i] = new PortfolioRow(row.Ticker, row.QtyOpen, row.AvgPrice, latest, market, pct, plAmount);
             }
             catch
             {

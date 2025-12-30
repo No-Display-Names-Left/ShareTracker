@@ -146,8 +146,13 @@ Background="{StaticResource AppBackgroundBrush}">
                     BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,1,0,0" Padding="12,8"
                     IsVisible="{Binding IsStatusBarVisible}">
                 <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
                     <TextBlock Text="{Binding StatusMessage}" VerticalAlignment="Center" 
                                Foreground="{StaticResource TextSecondaryBrush}" FontSize="12"/>
+                    <TextBlock Grid.Column="1" Text="{Binding TotalUnrealizedPl, StringFormat='Total Unrealized P&amp;L: {0:N2}'}" VerticalAlignment="Center" HorizontalAlignment="Right" Foreground="{StaticResource AccentBlueBrush}" FontWeight="SemiBold"/>
                 </Grid>
             </Border>
 
@@ -199,6 +204,17 @@ Background="{StaticResource AppBackgroundBrush}">
                                         </DataTemplate>
                                     </DataGridTemplateColumn.CellTemplate>
                                 </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Profit/Loss" Width="140">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBlock Text="{Binding ProfitLossAmount, StringFormat='{}{0:N2}'}" TextAlignment="Right" FontWeight="SemiBold">
+                                            <TextBlock.Foreground>
+                                                <Binding Path="ProfitLossAmount" Converter="{StaticResource ProfitLossToBrushConverter}" />
+                                            </TextBlock.Foreground>
+                                        </TextBlock>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
                         </DataGrid.Columns>
                     </DataGrid>
                 </Grid>

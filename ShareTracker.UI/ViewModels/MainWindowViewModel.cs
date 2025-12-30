@@ -75,6 +75,10 @@ namespace ShareTracker.UI.ViewModels
         [ObservableProperty]
         private string statusMessage = "Ready";
 
+        // Total unrealized P/L shown in status bar
+        [ObservableProperty]
+        private decimal totalUnrealizedPl = 0m;
+
         private record UndoEntry(bool IsPersistent, int TradeId, AddTradeResult? Data, TradeViewModel? TvModel);
 
         // parameterless ctor for designer/sample
@@ -219,6 +223,8 @@ namespace ShareTracker.UI.ViewModels
                     Portfolio.Clear();
                     foreach (var r in rows)
                         Portfolio.Add(r);
+                    // compute total unrealized P/L
+                    TotalUnrealizedPl = Portfolio.Sum(p => p.ProfitLossAmount ?? 0m);
                 });
             }
             catch

@@ -96,11 +96,12 @@ namespace ShareTracker.Logic
                         var market = p.Value * r.QtyOpen;
                         decimal? pct = null;
                         if (r.AvgPrice > 0) pct = (p.Value - r.AvgPrice) / r.AvgPrice * 100m;
-                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, p, market, pct);
+                        decimal? plAmount = (p.Value - r.AvgPrice) * r.QtyOpen;
+                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, p, market, pct, plAmount);
                     }
                     else
                     {
-                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null);
+                        rows[i] = new ShareTracker.Data.PortfolioRow(r.Ticker, r.QtyOpen, r.AvgPrice, null, null, null, null);
                     }
                 }
             }
